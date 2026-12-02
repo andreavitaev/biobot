@@ -36864,7 +36864,7 @@ def _profile_extra_lines(target, row, private, chat_id):
     elif can_use_owner_commands(target):
         add_status("👨‍⚕️ Старший агент тех.поддержки")
     elif is_agent(target):
-        add_status("🧑‍🔬 Агент тех.поддержки")
+        add_status("👨‍🔬 Агент тех.поддержки")
 
     if not creator:
         manager = channel_manager_info(target)
