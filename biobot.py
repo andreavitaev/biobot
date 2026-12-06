@@ -16783,9 +16783,9 @@ def _activity_scan_update(update):
         except Exception as error:
             print(f"[message_stats] Ошибка учёта входящего сообщения: {error}")
         try:
-            _asu_watch_message(message)
+            _antispam_watch_message(message)
         except Exception as error:
-            send_error_report("asu.watch", error)
+            send_error_report("antispam.watch", error)
 
     try:
         for field in ("message", "edited_message", "callback_query", "inline_query"):
@@ -16839,7 +16839,7 @@ def install_activity_tracking_hook():
     bot.process_new_updates = _wrapped_process_new_updates
     _ACTIVITY_HOOK_INSTALLED = True
 
-    threading.Thread(target=_asu_worker, name="mention-antispam", daemon=True).start()
+    threading.Thread(target=_antispam_worker, name="chat-antispam", daemon=True).start()
 
 # chat member
 def remember_chat_member(chat_id: int, tg_user, *, activity: bool = True):
@@ -23285,7 +23285,7 @@ def _group_short_alias_needs_prefix(message, parsed: "Parsed") -> bool:
 
     # Авто-удаление
     if cmd in ("chat_autodel_set", "chat_autodel_status", "chat_autodel_off",
-               "chat_asu_set", "chat_autodel_users_set"):
+               "chat_asu_set", "chat_ass_set", "chat_autodel_users_set"):
         return _group_alias_any(low, ("ау",))
 
     # Автоответчик / автозаражалка
@@ -23345,7 +23345,8 @@ SIGNED_COMMANDS_ALLOWED = { # только команды, которые мог
     "timezone",
     "rp_stats_settings_on", "rp_stats_settings_off",
     "timer_add_rel", "timer_add_abs", "timer_add_cycle", "timer_delete", "timer_clear_all",
-    "chat_autodel_set", "chat_autodel_off", "chat_delete_messages",
+    "chat_autodel_set", "chat_autodel_off", 
+    "chat_delete_messages", "chat_ass_set",
     "balance_show", "balance_hide", "lab_show", "lab_hide",
     "notify_on", "notify_off",
     "game_notify_on", "game_notify_off",
@@ -23632,7 +23633,12 @@ def parse_message_as_command(text: str, *, prefixed=False) -> Optional[Parsed]:
         return Parsed(raw=raw_multiline, has_prefix_char=False, prefix_char=None,
                       cmd="chat_asu_set", args=asu_match[1])
 
-    # автоудаление
+    # АСС
+    if sign in ("+", "-") and not _body_raw.strip() and re.fullmatch(r"(?:автоудаление|ау)\s+асс", low):
+        return Parsed(raw=raw_multiline, has_prefix_char=False, prefix_char=None,
+                      cmd="chat_ass_set", args=sign)
+
+    # Автоудаление
     users_match = re.fullmatch(r"(?:автоудаление|ау)\s+([+-])смс", low)
     if sign is None and users_match and not _body_raw.strip():
         return Parsed(raw=raw_multiline, has_prefix_char=False, prefix_char=None,
@@ -27991,7 +27997,7 @@ def handle_chat_autodelete_commands(message, parsed: Parsed):
         bot.reply_to(message, _command_hint_text('Эта команда доступна только администраторам этого чата'))
         return
 
-    if parsed.cmd in ("chat_autodel_status", "chat_asu_set", "chat_autodel_users_set"):
+    if parsed.cmd in ("chat_autodel_status", "chat_asu_set", "chat_ass_set", "chat_autodel_users_set"):
         if not is_private and rights is None:
             rights = get_bot_chat_admin_rights(chat_id)
         if parsed.cmd == "chat_asu_set":
@@ -27999,6 +28005,14 @@ def handle_chat_autodelete_commands(message, parsed: Parsed):
                 bot.reply_to(message, _command_hint_text('Настройки АСУ доступны в групповых чатах'))
                 return
             _asu_set_enabled(chat_id, parsed.args == "+")
+        elif parsed.cmd == "chat_ass_set":
+            if is_private:
+                bot.reply_to(message, _command_hint("📑 Настройки АСС доступны в групповых чатах."))
+                return
+            if not _antispam_can_delete(chat_type, rights):
+                bot.reply_to(message, _command_hint(_AUTODELETE_USERS_RIGHTS_REQUIRED))
+                return
+            _ass_set_enabled(chat_id, parsed.args == "+")
         elif parsed.cmd == "chat_autodel_users_set":
             if not is_private and not rights["can_delete_messages"]:
                 bot.reply_to(message, _command_hint(_AUTODELETE_USERS_RIGHTS_REQUIRED))
@@ -29352,7 +29366,15 @@ _ASU_LOCK = threading.RLock()
 _ASU_LAST = {}
 _ASU_ACTIVE = {}
 _ASU_GENERATION = {}
+_ASU_SINGLE = {}
 _ASU_JOBS = queue.SimpleQueue()
+
+_ANTISPAM_WINDOW_SECONDS = 10
+_ANTISPAM_REPEAT_MIN = 3
+_ANTISPAM_MAX_GAP = 3
+_ASS_GENERATION = {}
+_ASS_RECENT = {}
+_ANTISPAM_NOTICES = {}
 
 def _asu_enabled(chat_id: int) -> bool:
     return db_one(
@@ -29372,45 +29394,78 @@ def _asu_set_enabled(chat_id: int, enabled: bool):
             "ON CONFLICT(key) DO NOTHING", (setting_key,), commit=True,
         )
         _ASU_GENERATION[cid] = _ASU_GENERATION.get(cid, 0) + 1
-        for registry in (_ASU_LAST, _ASU_ACTIVE):
+        for registry in (_ASU_LAST, _ASU_ACTIVE, _ASU_SINGLE):
             for key in list(registry):
                 if key[0] == cid:
                     registry.pop(key, None)
 
+# АСС — АНТИСПАМ СООБЩЕНИЯМИ
+def _ass_enabled(chat_id: int) -> bool:
+    return db_one(
+        "SELECT 1 FROM bot_runtime_settings WHERE key=?",
+        (f"ass_disabled:{int(chat_id)}",),
+    ) is None
+
+def _ass_set_enabled(chat_id: int, enabled: bool):
+    cid = int(chat_id)
+    setting_key = f"ass_disabled:{cid}"
+    with _ASU_LOCK:
+        if enabled:
+            db_exec("DELETE FROM bot_runtime_settings WHERE key=?", (setting_key,), commit=True)
+            return
+        db_exec(
+            "INSERT INTO bot_runtime_settings(key, value) VALUES (?, '1') "
+            "ON CONFLICT(key) DO NOTHING", (setting_key,), commit=True,
+        )
+        _ASS_GENERATION[cid] = _ASS_GENERATION.get(cid, 0) + 1
+        for key in list(_ASS_RECENT):
+            if key[0] == cid:
+                _ASS_RECENT.pop(key, None)
+
+def _antispam_can_delete(chat_type: str, rights: dict) -> bool:
+    return bool(rights and rights["is_admin"]
+                and (chat_type == "group" or rights["can_delete_messages"]))
+
 # КНОПКИ НАСТРОЕК АВТОУДАЛЕНИЯ
 def _autodelete_settings_keyboard(chat_id: int, chat_type: str, rights=None):
     keyboard = InlineKeyboardMarkup()
-    has_button = False
+    switches = []
     if chat_type == "private" or (rights and rights["can_delete_messages"]):
         enabled = _autodelete_users_enabled(chat_id)
-        keyboard.add(_ikb(
+        switches.append(_ikb(
             "Выкл ЧСП" if enabled else "Вкл ЧСП",
             callback_data=f"AUUSERSET:{int(chat_id)}:{int(not enabled)}",
             style="danger" if enabled else "success",
         ))
-        has_button = True
     if rights and rights["is_admin"]:
         enabled = _asu_enabled(chat_id)
-        keyboard.add(_ikb(
+        switches.append(_ikb(
             "Выкл АСУ" if enabled else "Вкл АСУ",
             callback_data=f"ASUSET:{int(chat_id)}:{int(not enabled)}",
             style="danger" if enabled else "success",
         ))
-        has_button = True
+    if _antispam_can_delete(chat_type, rights):
+        enabled = _ass_enabled(chat_id)
+        switches.append(_ikb(
+            "Выкл АСС" if enabled else "Вкл АСС",
+            callback_data=f"ASSSET:{int(chat_id)}:{int(not enabled)}",
+            style="danger" if enabled else "success",
+        ))
+    if switches:
+        keyboard.row(*switches)
     if chat_type in ("group", "supergroup"):
         hints_enabled = command_hints_enabled(0, chat_id=chat_id)
         keyboard.add(_command_hints_button(
             hints_enabled, f"AUHINTS:{int(chat_id)}:{int(not hints_enabled)}",
         ))
-        has_button = True
-    return keyboard if has_button else None
+    return keyboard if keyboard.keyboard else None
 
-@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(("ASUSET:", "AUUSERSET:", "AUHINTS:")))
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(("ASUSET:", "ASSSET:", "AUUSERSET:", "AUHINTS:")))
 def cb_autodelete_settings(cq):
     message = getattr(cq, "message", None)
     chat = getattr(message, "chat", None)
     chat_type = getattr(chat, "type", None)
-    match = re.fullmatch(r"(ASUSET|AUUSERSET|AUHINTS):(-?[0-9]{1,20}):([01])", cq.data or "")
+    match = re.fullmatch(r"(ASUSET|ASSSET|AUUSERSET|AUHINTS):(-?[0-9]{1,20}):([01])", cq.data or "")
     if not match or chat_type not in ("private", "group", "supergroup"):
         bot.answer_callback_query(cq.id)
         return
@@ -29418,19 +29473,19 @@ def cb_autodelete_settings(cq):
     user_id = int(cq.from_user.id)
     is_private = chat_type == "private"
     is_asu = match[1] == "ASUSET"
+    is_ass = match[1] == "ASSSET"
     is_hints = match[1] == "AUHINTS"
     if int(match[2]) != chat_id or is_bot_banned(user_id):
         bot.answer_callback_query(cq.id)
         return
-    if is_private and (is_asu or is_hints or user_id != chat_id):
+    if is_private and (is_asu or is_ass or is_hints or user_id != chat_id):
         bot.answer_callback_query(cq.id)
         return
 
-    if is_hints and not is_group_admin(user_id, chat_id):
-        bot.answer_callback_query(cq.id, _GROUP_COMMAND_HINTS_ADMIN_REQUIRED, show_alert=True)
-        return
-
-    if not is_hints and not is_private and not _can_manage_chat_moderation(user_id, chat_id):
+    if not is_private and not _can_manage_chat_moderation(user_id, chat_id):
+        if is_hints:
+            bot.answer_callback_query(cq.id, _GROUP_COMMAND_HINTS_ADMIN_REQUIRED, show_alert=True)
+            return
         _answer_command_hint(cq, _command_hint_text('Настройка доступна администраторам этого чата'))
         return
 
@@ -29441,6 +29496,12 @@ def cb_autodelete_settings(cq):
         bot.answer_callback_query(cq.id, _command_hints_confirmation(enabled))
     elif is_asu and not rights["is_admin"]:
         _answer_command_hint(cq, _command_hint(_ASU_ADMIN_REQUIRED), show_alert=True)
+    elif is_ass:
+        if _antispam_can_delete(chat_type, rights):
+            _ass_set_enabled(chat_id, enabled)
+            bot.answer_callback_query(cq.id, "АСС включена." if enabled else "АСС выключена.")
+        else:
+            _answer_command_hint(cq, _command_hint(_AUTODELETE_USERS_RIGHTS_REQUIRED), show_alert=True)
     elif not is_asu and not is_private and not rights["can_delete_messages"]:
         _answer_command_hint(cq, _command_hint(_AUTODELETE_USERS_RIGHTS_REQUIRED), show_alert=True)
     elif is_asu:
@@ -29462,11 +29523,130 @@ def cb_autodelete_settings(cq):
         disable_web_page_preview=True,
     )
 
-def _asu_repeated_targets(message) -> set:
+@dataclass
+class _AntispamRun:
+    pending: list[tuple[float, int]]
+    last_at: float
+    last_position: int
+    active: bool = False
+
+@dataclass
+class _AntispamSender:
+    runs: dict[str | int | bytes, _AntispamRun]
+    continuous_kind: str = ""
+    continuous_run: Optional[_AntispamRun] = None
+    last_message_id: int = 0
+    position: int = 0
+    received_at: float = 0.0
+
+def _ass_emoji_only(text: str, entities) -> bool:
+    custom_ranges = sorted(
+        (_post_entity_range_py(text, entity) for entity in entities
+         if getattr(entity, "type", "") == "custom_emoji"),
+        reverse=True,
+    )
+    for start, end in custom_ranges:
+        if 0 <= start < end <= len(text):
+            text = text[:start] + "🙂" + text[end:]
+    text = re.sub(r"[0-9#*]\ufe0f?\u20e3", "🙂", text)
+    text = re.sub(r"[©®™]\ufe0f", "🙂", text)
+
+    has_emoji = False
+    for char in text:
+        value = ord(char)
+        if char.isspace() or value in (0x200D, 0xFE0E, 0xFE0F) or 0xE0020 <= value <= 0xE007F:
+            continue
+        if not (_is_emoji_char(char) or 0x1F170 <= value <= 0x1F251
+                or 0x23E9 <= value <= 0x23FA
+                or char in "‼⁉ℹ↔↕↖↗↘↙↩↪⌚⌛⌨⏏Ⓜ▪▫▶◀◻◼◽◾⤴⤵⬅⬆⬇⬛⬜⭐⭕〰〽㊗㊙🀄🃏"):
+            return False
+        has_emoji = True
+    return has_emoji
+
+def _ass_message_kind(message) -> tuple[str, bytes]:
+    if getattr(message, "media_group_id", None):
+        return "album", b""
+    content_type = getattr(message, "content_type", "")
+    if content_type == "sticker":
+        return "sticker", b""
+    if (content_type in ("photo", "video", "animation", "audio", "voice", "document", "video_note")
+            or getattr(message, "animation", None)):
+        return "media", b""
+
+    text = getattr(message, "text", None)
+    if not text or not text.strip():
+        return "other", b""
+    if _ass_emoji_only(text, getattr(message, "entities", None) or ()):
+        return "emoji", b""
+    return "text", hashlib.blake2s(text.encode("utf-8"), digest_size=16).digest()
+
+def _antispam_advance(run: Optional[_AntispamRun], event_ts: float, position: int,
+                 message_id: int, allowed_gap: int, *, keep_first: bool) -> tuple[_AntispamRun, tuple[int, ...]]:
+    if (run is None or event_ts - run.last_at > _ANTISPAM_WINDOW_SECONDS
+            or position - run.last_position > allowed_gap + 1):
+        return _AntispamRun([(event_ts, message_id)], event_ts, position), ()
+
+    event_ts = max(event_ts, run.last_at)
+    run.last_at = event_ts
+    run.last_position = position
+    was_active = run.active
+    run.pending = [(stamp, mid) for stamp, mid in run.pending
+                   if event_ts - stamp <= _ANTISPAM_WINDOW_SECONDS]
+    run.pending.append((event_ts, message_id))
+    run.active = len(run.pending) >= _ANTISPAM_REPEAT_MIN
+    if not run.active:
+        return run, ()
+
+    to_delete = (message_id,) if was_active else tuple(mid for _, mid in run.pending[int(keep_first):])
+    run.pending = run.pending[-(_ANTISPAM_REPEAT_MIN - 1):]
+    return run, to_delete
+
+def _ass_collect_messages(message, key: tuple[int, int], event_ts: float, now: float) -> tuple[int, ...]:
+    kind, text_key = _ass_message_kind(message)
+    sender = _ASS_RECENT.get(key)
+    if sender is None:
+        if kind in ("album", "other"):
+            return ()
+        sender = _AntispamSender({})
+        _ASS_RECENT[key] = sender
+
+    message_id = int(message.message_id)
+    if message_id <= sender.last_message_id:
+        return ()
+    sender.last_message_id = message_id
+    sender.received_at = now
+    sender.position += 1
+    if kind == "album":
+        sender.runs.clear()
+        sender.continuous_kind = ""
+        sender.continuous_run = None
+        return ()
+
+    for candidate, run in list(sender.runs.items()):
+        if (sender.position - run.last_position > _ANTISPAM_MAX_GAP + 1
+                or event_ts - run.last_at > _ANTISPAM_WINDOW_SECONDS):
+            sender.runs.pop(candidate, None)
+
+    to_delete = ()
+    if kind == "text":
+        run, to_delete = _antispam_advance(sender.runs.get(text_key), event_ts, sender.position,
+                                      message_id, _ANTISPAM_MAX_GAP, keep_first=True)
+        sender.runs[text_key] = run
+    if kind in ("sticker", "emoji", "media"):
+        run = sender.continuous_run if sender.continuous_kind == kind else None
+        sender.continuous_kind = kind
+        sender.continuous_run, to_delete = _antispam_advance(run, event_ts, sender.position, message_id, 0, keep_first=True)
+    else:
+        sender.continuous_kind = ""
+        sender.continuous_run = None
+    return to_delete
+
+# АСУ — РАСПОЗНАВАНИЕ УПОМИНАНИЙ
+def _asu_target_counts(message) -> dict:
     raw, entities = _reply_message_text_and_entities(message)
     mentions = [entity for entity in entities if getattr(entity, "type", "") in ("mention", "text_mention")]
-    if len(mentions) <= 5:
-        return set()
+    if not mentions:
+        return {}
     ids_by_name = {}
     for entity in mentions:
         user = getattr(entity, "user", None)
@@ -29491,9 +29671,9 @@ def _asu_repeated_targets(message) -> set:
             target = ids_by_name[username] or username
         counts[target] = counts.get(target, 0) + 1
 
-    return {target for target, count in counts.items() if count > 5}
+    return counts
 
-def _asu_watch_message(message):
+def _antispam_watch_message(message):
     chat = getattr(message, "chat", None)
     author = getattr(message, "from_user", None)
     if (getattr(chat, "type", None) not in ("group", "supergroup") or author is None
@@ -29505,69 +29685,165 @@ def _asu_watch_message(message):
         return
 
     key = (cid, int(author.id))
-    targets = _asu_repeated_targets(message)
+    event_ts = int(getattr(message, "date", 0) or now_ts())
     now = time.monotonic()
+    counts = _asu_target_counts(message)
+    single_target = next(iter(counts)) if sum(counts.values()) == 1 else None
+    repeated_targets = {target for target, count in counts.items() if count >= _ANTISPAM_REPEAT_MIN}
     with _ASU_LOCK:
-        series = _ASU_ACTIVE.get(key)
-        if series is not None and now >= series["deadline"]:
-            _ASU_ACTIVE.pop(key)
-            _ASU_JOBS.put((series, ()))
-            series = None
+        if repeated_targets or single_target is not None or key in _ASU_SINGLE or key in _ASU_LAST:
+            if _asu_enabled(cid):
+                _asu_watch_repeated(key, chat, author, mid, repeated_targets, now)
+                _asu_watch_single(key, chat, author, mid, single_target, event_ts, now)
+        if _ass_enabled(cid):
+            message_ids = _ass_collect_messages(message, key, event_ts, now)
+            if message_ids:
+                job = {
+                    "chat_id": cid, "chat_type": chat.type, "kind": "ass", "author": author,
+                    "deadline": now + _ANTISPAM_WINDOW_SECONDS,
+                    "generation": _ASS_GENERATION.get(cid, 0),
+                }
+                _ASU_JOBS.put((job, message_ids))
 
-        if not targets:
-            _ASU_LAST.pop(key, None)
-            return
-        if not _asu_enabled(cid):
-            return
-        if series is not None:
-            if mid > series["last_id"]:
-                series["last_id"] = mid
-                series["deadline"] = now + _ASU_QUIET_SECONDS
-                _ASU_JOBS.put((series, (mid,)))
-            return
+def _asu_start_series(key: tuple, chat, author, message_ids: tuple, deadline: float):
+    cid = int(chat.id)
+    series = {
+        "chat_id": cid, "chat_type": chat.type, "author": author,
+        "last_id": message_ids[-1], "deadline": deadline,
+        "generation": _ASU_GENERATION.get(cid, 0),
+        "observe_only": False,
+    }
+    _ASU_ACTIVE[key] = series
+    _ASU_JOBS.put((series, message_ids))
 
-        previous = _ASU_LAST.get(key)
-        if previous is not None and mid <= previous[0]:
-            return
-        if previous is None or not targets.intersection(previous[1]):
-            _ASU_LAST[key] = (mid, targets)
-            return
+def _asu_watch_repeated(key: tuple, chat, author, mid: int, targets: set, now: float):
+    series = _ASU_ACTIVE.get(key)
+    if series is not None and now >= series["deadline"]:
+        _ASU_ACTIVE.pop(key)
+        series = None
 
+    if not targets:
         _ASU_LAST.pop(key, None)
-        series = {
-            "chat_id": cid, "chat_type": chat.type, "author": author,
-            "last_id": mid, "deadline": now + _ASU_QUIET_SECONDS,
-            "generation": _ASU_GENERATION.get(cid, 0),
-            "warned": False, "observe_only": False,
-        }
-        _ASU_ACTIVE[key] = series
-        _ASU_JOBS.put((series, (previous[0], mid)))
+        return
+    if series is not None:
+        if mid > series["last_id"]:
+            series["last_id"] = mid
+            series["deadline"] = now + _ASU_QUIET_SECONDS
+            _ASU_JOBS.put((series, (mid,)))
+        return
 
-def _asu_process_job(series: dict, message_ids: tuple):
+    previous = _ASU_LAST.get(key)
+    if previous is not None and mid <= previous[0]:
+        return
+    if previous is None or not targets.intersection(previous[1]):
+        _ASU_LAST[key] = (mid, targets)
+        return
+
+    _ASU_LAST.pop(key, None)
+    _asu_start_series(key, chat, author, (previous[0], mid), now + _ASU_QUIET_SECONDS)
+
+def _asu_watch_single(key: tuple, chat, author, mid: int, target, event_ts: float, now: float):
+    sender = _ASU_SINGLE.get(key)
+    if sender is None:
+        if target is None:
+            return
+        sender = _AntispamSender({})
+        _ASU_SINGLE[key] = sender
+
+    if mid <= sender.last_message_id:
+        return
+    sender.last_message_id = mid
+    sender.position += 1
+    if target is not None:
+        sender.received_at = now
+
+    for candidate, run in list(sender.runs.items()):
+        if (sender.position - run.last_position > _ANTISPAM_MAX_GAP + 1
+                or event_ts - run.last_at > _ANTISPAM_WINDOW_SECONDS):
+            sender.runs.pop(candidate, None)
+
+    if target is None:
+        return
+    run, message_ids = _antispam_advance(sender.runs.get(target), event_ts, sender.position,
+                                         mid, _ANTISPAM_MAX_GAP, keep_first=False)
+    sender.runs[target] = run
+    if not message_ids:
+        return
+
+    series_key = (*key, target)
+    series = _ASU_ACTIVE.get(series_key)
+    if series is not None and now < series["deadline"] and len(message_ids) == 1:
+        series["last_id"] = mid
+        series["deadline"] = now + _ANTISPAM_WINDOW_SECONDS
+        _ASU_JOBS.put((series, message_ids))
+        return
+    _asu_start_series(series_key, chat, author, message_ids, now + _ANTISPAM_WINDOW_SECONDS)
+
+def _antispam_process_job(series: dict, message_ids: tuple):
     chat_id = series["chat_id"]
+    is_ass = series.get("kind") == "ass"
+    generations = _ASS_GENERATION if is_ass else _ASU_GENERATION
     with _ASU_LOCK:
-        if series["generation"] != _ASU_GENERATION.get(chat_id, 0):
+        if series["generation"] != generations.get(chat_id, 0):
             return
 
-    author = series["author"]
-    if not message_ids:
-        if series["observe_only"]:
-            phrase = {
-                "female": "она сдалась", "neutral": "оно сдалось",
-            }.get(get_user_gender(int(author.id)), "он сдался")
-            bot.send_message(chat_id, f"Быстро {phrase}")
-        return
-    if series["observe_only"]:
+    if series.get("observe_only"):
+        _antispam_note(series, observing=True)
         return
 
     rights = get_bot_chat_admin_rights(chat_id)
-    if not (rights["is_admin"] and (series["chat_type"] == "group" or rights["can_delete_messages"])):
-        series["observe_only"] = True
-        bot.send_message(chat_id, "¯\\_(ツ)_/¯", parse_mode="HTML")
+    with _ASU_LOCK:
+        if series["generation"] != generations.get(chat_id, 0):
+            return
+    if not _antispam_can_delete(series["chat_type"], rights):
+        if not is_ass:
+            series["observe_only"] = True
+        _antispam_note(series, observing=not is_ass)
         return
 
+    removed = _antispam_delete_messages(chat_id, message_ids, "ass" if is_ass else "asu")
+    _antispam_note(series, removed=removed)
+
+def _antispam_note(series: dict, *, removed: int = 0, observing: bool = False):
+    chat_id = series["chat_id"]
+    author = series["author"]
+    key = (chat_id, int(author.id))
+    generations = _ASS_GENERATION if series.get("kind") == "ass" else _ASU_GENERATION
+    deadline = max(series["deadline"], time.monotonic() + _ASU_QUIET_SECONDS)
+    with _ASU_LOCK:
+        if series["generation"] != generations.get(chat_id, 0):
+            return
+        notice = _ANTISPAM_NOTICES.get(key)
+        if notice is not None:
+            notice["deadline"] = max(notice["deadline"], deadline)
+            return
+        if not (removed or observing):
+            return
+        _ANTISPAM_NOTICES[key] = {
+            "deadline": deadline,
+            "observe_generation": series["generation"] if observing else None,
+        }
+
+    if observing:
+        bot.send_message(chat_id, "¯\\_(ツ)_/¯", parse_mode="HTML")
+        return
+    name = standard_display_name(getattr(author, "first_name", ""), getattr(author, "last_name", ""),
+                                 getattr(author, "username", ""), int(author.id))
+    author_tag = tg_mention(int(author.id), name, username=getattr(author, "username", None))
+    bot.send_message(
+        chat_id,
+        f"⚠️ Ой-ёй! Было замечено нарушение порядка в чате!\n\n"
+        f"{author_tag}, прошу вас больше так не делать!",
+        parse_mode="HTML",
+    )
+
+def _antispam_delete_messages(chat_id: int, message_ids: tuple, subsystem: str) -> int:
     removed = 0
     for message_id in message_ids:
+        status = db_one("SELECT deleted FROM message_stats WHERE chat_id=? AND message_id=?",
+                        (chat_id, message_id))
+        if status and status["deleted"]:
+            continue
         try:
             if bot.delete_message(chat_id, message_id):
                 removed += 1
@@ -29576,38 +29852,48 @@ def _asu_process_job(series: dict, message_ids: tuple):
             if "message to delete not found" in error_text:
                 _stats_mark_message_deleted(chat_id, message_id)
             elif "message can't be deleted" not in error_text:
-                send_error_report("asu.delete", error)
+                send_error_report(f"{subsystem}.delete", error)
+    return removed
 
-    if removed and not series["warned"]:
-        series["warned"] = True
-        name = standard_display_name(getattr(author, "first_name", ""), getattr(author, "last_name", ""),
-                                     getattr(author, "username", ""), int(author.id))
-        author_tag = tg_mention(int(author.id), name, username=getattr(author, "username", None))
-        bot.send_message(
-            chat_id,
-            f"⚠️ Ой-ёй! Было замечено нарушение порядка в чате!\n\n"
-            f"{author_tag}, прошу вас больше так не делать!",
-            parse_mode="HTML",
-        )
-
-def _asu_expire_series(now: float):
+def _antispam_expire_series(now: float):
+    observed = []
     with _ASU_LOCK:
+        for registry in (_ASU_SINGLE, _ASS_RECENT):
+            for key, sender in list(registry.items()):
+                if now - sender.received_at > _ANTISPAM_WINDOW_SECONDS:
+                    registry.pop(key, None)
         for key, series in list(_ASU_ACTIVE.items()):
             if now >= series["deadline"]:
-                _ASU_ACTIVE.pop(key)
-                _ASU_JOBS.put((series, ()))
+                _ASU_ACTIVE.pop(key, None)
+        for key, notice in list(_ANTISPAM_NOTICES.items()):
+            if now < notice["deadline"]:
+                continue
+            _ANTISPAM_NOTICES.pop(key)
+            chat_id, user_id = key
+            generation = notice["observe_generation"]
+            if generation is not None and generation == _ASU_GENERATION.get(chat_id, 0):
+                observed.append((chat_id, user_id))
 
-def _asu_worker():
+    for chat_id, user_id in observed:
+        try:
+            phrase = {
+                "female": "она сдалась", "neutral": "оно сдалось",
+            }.get(get_user_gender(user_id), "он сдался")
+            bot.send_message(chat_id, f"Быстро {phrase}")
+        except Exception as error:
+            send_error_report("antispam.observe", error)
+
+def _antispam_worker():
     while True:
-        _asu_expire_series(time.monotonic())
+        _antispam_expire_series(time.monotonic())
         try:
             series, message_ids = _ASU_JOBS.get(timeout=0.25)
         except queue.Empty:
             continue
         try:
-            _asu_process_job(series, message_ids)
+            _antispam_process_job(series, message_ids)
         except Exception as error:
-            send_error_report("asu.worker", error)
+            send_error_report("antispam.worker", error)
 
 # АВТОУДАЛЕНИЕ
 def render_auto_delete_status(chat_id: int, chat_title: str, chat_type: str = "", *, rights=None) -> str:
@@ -29640,12 +29926,14 @@ def render_auto_delete_status(chat_id: int, chat_title: str, chat_type: str = ""
         rights_text = "🤖 Бот: не является администратором"
 
     asu_status = "⭕️" if _asu_enabled(chat_id) else "❌"
+    ass_status = "⭕️" if _ass_enabled(chat_id) else "❌"
     hints_status = "⭕" if command_hints_enabled(0, chat_id=chat_id) else "❌"
     return (
         f"🔏 Авто-удаление сообщений чата <b>{h(chat_title)}</b>\n"
         f"<blockquote>{val}</blockquote>\n"
         f"{rights_text}\n"
         f"<blockquote>АСУ (Анти Спам Упоминаний): {asu_status}</blockquote>\n"
+        f"<blockquote>АСС (Анти Спам Сообщениями): {ass_status}</blockquote>\n"
         f"<blockquote>{users_status}</blockquote>\n"
         f"ℹ️ Предупреждения и подсказки: {hints_status}\n\n"
         f"💬 Подробнее про {bot_feature_link('Авто удалению и его настройке', URL_AUTODELETE_HELP)}"
@@ -47000,7 +47288,7 @@ def text_router(message):
             enabled = parsed.cmd == "command_hints_on"
             if message.chat.type in ("group", "supergroup"):
                 chat_id = int(message.chat.id)
-                if not is_group_admin(uid, chat_id):
+                if not _can_manage_chat_moderation(uid, chat_id):
                     bot.reply_to(message, _GROUP_COMMAND_HINTS_ADMIN_REQUIRED)
                     return
                 set_group_command_hints_enabled(chat_id, enabled)
@@ -47366,7 +47654,7 @@ def text_router(message):
 
         # автоудаление
         if parsed.cmd in ("chat_autodel_set", "chat_autodel_status", "chat_autodel_off",
-                          "chat_asu_set", "chat_autodel_users_set"):
+                          "chat_asu_set", "chat_ass_set", "chat_autodel_users_set"):
             handle_chat_autodelete_commands(message, parsed)
             return
 
