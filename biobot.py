@@ -25,6 +25,7 @@ import html as html_lib
 from dataclasses import dataclass
 from contextlib import nullcontext
 from typing import Optional, Tuple, List, Dict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -1284,6 +1285,17 @@ class _EditJob:
     msg_id: Optional[int]
     disable_web_page_preview: Optional[bool]
     network_retries: int = 0
+    on_done: Optional[object] = None
+
+def _telegram_retry_after(error: Exception) -> int:
+    payload = getattr(error, "result_json", None)
+    if isinstance(payload, dict):
+        parameters = payload.get("parameters")
+        retry_after = parameters.get("retry_after") if isinstance(parameters, dict) else None
+        if isinstance(retry_after, int) and retry_after > 0:
+            return retry_after
+    match = re.search(r"retry after (\d+)", str(error), flags=re.IGNORECASE)
+    return int(match.group(1)) if match else 0
 
 class EditLimiter:
     def __init__(self, bot_obj, global_gap_sec: float = 0.12, per_target_gap_sec: float = 1.05):
@@ -1303,13 +1315,9 @@ class EditLimiter:
         t = threading.Thread(target=self._run, daemon=True)
         t.start()
 
-    def _parse_retry_after(self, e: Exception) -> int:
-        s = str(e)
-        m = re.search(r"retry after (\d+)", s, flags=re.IGNORECASE)
-        return int(m.group(1)) if m else 0
 
-    def _compute_due(self, target: tuple) -> float:
-        now = time.time()
+    def _compute_due(self, target: tuple, now: Optional[float] = None) -> float:
+        now = time.time() if now is None else now
         due = now
         due = max(due, self._last_global + self.global_gap)
         due = max(due, self._last_target.get(target, 0.0) + self.per_target_gap)
@@ -1317,7 +1325,7 @@ class EditLimiter:
 
     def edit_text(self, *, text: str, reply_markup=None, parse_mode: str = None,
                   inline_id: str = None, chat_id: int = None, msg_id: int = None,
-                  disable_web_page_preview: bool = None):
+                  disable_web_page_preview: bool = None, on_done=None):
         if inline_id:
             target = ("inline", inline_id)
         else:
@@ -1327,7 +1335,8 @@ class EditLimiter:
             due = self._compute_due(target)
             req_id = next(self._counter)
             self._latest_req[target] = req_id
-            job = _EditJob(due, target, req_id, text, reply_markup, parse_mode, inline_id, chat_id, msg_id, disable_web_page_preview)
+            job = _EditJob(due, target, req_id, text, reply_markup, parse_mode, inline_id, chat_id, msg_id,
+                           disable_web_page_preview, on_done=on_done)
             heapq.heappush(self._pq, (job.due, next(self._counter), job))
             self._cv.notify()
         return True
@@ -1345,10 +1354,18 @@ class EditLimiter:
                     continue
                 heapq.heappop(self._pq)
 
-                if self._latest_req.get(job.target) != job.req_id:
-                    continue
+                stale = self._latest_req.get(job.target) != job.req_id
+                if not stale:
+                    next_due = max(job.due, self._compute_due(job.target, now))
+                    if next_due > now:
+                        job.due = next_due
+                        heapq.heappush(self._pq, (job.due, next(self._counter), job))
+                        continue
 
+            retrying = False
             try:
+                if stale:
+                    continue
                 if job.inline_id:
                     self.bot.edit_message_text(
                         job.text,
@@ -1377,7 +1394,7 @@ class EditLimiter:
                 if "message is not modified" in str(e).lower():
                     continue
 
-                ra = self._parse_retry_after(e)
+                ra = _telegram_retry_after(e)
                 error_text = str(e).lower()
                 rate_limited = (getattr(e, "error_code", None) == 429
                                 or "too many requests" in error_text or "error code: 429" in error_text)
@@ -1393,6 +1410,7 @@ class EditLimiter:
                         delay = 1.0
 
                     if delay:
+                        retrying = True
                         job.due = time.time() + delay
                         heapq.heappush(self._pq, (job.due, next(self._counter), job))
                         self._cv.notify()
@@ -1400,13 +1418,15 @@ class EditLimiter:
 
                 if "message to edit not found" not in error_text:
                     send_error_report("EditLimiter.edit_message", e)
-                continue
+            finally:
+                if not retrying and job.on_done is not None:
+                    job.on_done()
 
 EDIT_LIMITER = EditLimiter(bot, global_gap_sec=0.12, per_target_gap_sec=1.05)
 
 def limited_edit_message_text(*, text: str, reply_markup=None, parse_mode: str = None,
                               inline_id: str = None, chat_id: int = None, msg_id: int = None,
-                              disable_web_page_preview: bool = None):
+                              disable_web_page_preview: bool = None, on_done=None):
     
     if inline_id and getattr(_CHAT_NAME_CTX, "group_inline", False):
         _mark_inline_group_keyboard(reply_markup)
@@ -1418,7 +1438,8 @@ def limited_edit_message_text(*, text: str, reply_markup=None, parse_mode: str =
             inline_id=inline_id,
             chat_id=chat_id,
             msg_id=msg_id,
-            disable_web_page_preview=disable_web_page_preview
+            disable_web_page_preview=disable_web_page_preview,
+            on_done=on_done,
         )
     except Exception:
         try:
@@ -1428,6 +1449,9 @@ def limited_edit_message_text(*, text: str, reply_markup=None, parse_mode: str =
                 bot.edit_message_text(text, chat_id=chat_id, message_id=msg_id, reply_markup=reply_markup, parse_mode=parse_mode, disable_web_page_preview=disable_web_page_preview)
         except Exception:
             pass
+        finally:
+            if on_done is not None:
+                on_done()
 
 # Имя/username/id бота
 try:
@@ -16763,7 +16787,7 @@ def _activity_track_chat_member_update(update, *, is_bot_update: bool = False):
                     remember_chat_member(chat_id, subject, activity=True)
 
         if chat_type in ("group", "supergroup", "channel"):
-            refresh_bot_group_member_count(chat_id, force=True)
+            _schedule_bot_group_member_count(chat_id)
     except Exception:
         pass
 
@@ -16829,6 +16853,11 @@ def install_activity_tracking_hook():
 
     def _wrapped_process_new_updates(updates):
         try:
+            received_at = time.monotonic()
+            for upd in (updates or []):
+                callback = getattr(upd, "callback_query", None)
+                if callback and getattr(callback, "inline_message_id", None):
+                    callback._biowar_received_at = received_at
             for upd in (updates or []):
                 _activity_scan_update(upd)
         except Exception:
@@ -16898,6 +16927,31 @@ def remember_bot_group_chat(chat_id: int, title: str = "", chat_type: str = "gro
     )
 
 BOT_GROUP_MEMBER_COUNT_TTL_SEC = 5 * 60
+_MEMBER_COUNT_REFRESH_LOCK = threading.Lock()
+_MEMBER_COUNT_REFRESH_PENDING = set()
+_MEMBER_COUNT_REFRESH_WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="member-count")
+
+def _schedule_bot_group_member_count(chat_id: int):
+    cid = int(chat_id)
+    with _MEMBER_COUNT_REFRESH_LOCK:
+        if cid in _MEMBER_COUNT_REFRESH_PENDING:
+            return
+        _MEMBER_COUNT_REFRESH_PENDING.add(cid)
+
+    def refresh():
+        try:
+            refresh_bot_group_member_count(cid, force=True)
+        except Exception as error:
+            send_error_report("member_count.refresh", error)
+        finally:
+            with _MEMBER_COUNT_REFRESH_LOCK:
+                _MEMBER_COUNT_REFRESH_PENDING.discard(cid)
+
+    try:
+        _MEMBER_COUNT_REFRESH_WORKER.submit(refresh)
+    except RuntimeError:
+        with _MEMBER_COUNT_REFRESH_LOCK:
+            _MEMBER_COUNT_REFRESH_PENDING.discard(cid)
 
 def refresh_bot_group_member_count(chat_id: int, *, force: bool = False) -> int:
     cid = int(chat_id)
@@ -27894,7 +27948,10 @@ def handle_chat_delete_messages(message, parsed: Parsed):
 
     parts = (parsed.args or "").split()
     requested = 1
-    has_quantity = bool(parts and re.fullmatch(r"[0-9]+", parts[0]))
+    delete_all = bool(parts and parts[0].casefold() in ("все", "всё"))
+    if delete_all:
+        parts.pop(0)
+    has_quantity = bool(parts and not delete_all and re.fullmatch(r"[0-9]+", parts[0]))
     if has_quantity:
         quantity = parts.pop(0).lstrip("0")
         if not quantity or len(quantity) > 19 or int(quantity) > 2**63 - 1:
@@ -27906,49 +27963,77 @@ def handle_chat_delete_messages(message, parsed: Parsed):
         target_args = "id" + target_args
     target_spec = Parsed(raw=parsed.raw, has_prefix_char=parsed.has_prefix_char,
                          prefix_char=parsed.prefix_char, cmd=parsed.cmd, args=target_args)
-    selected_id, _ = resolve_target_from_reply_or_args(message, target_spec, direct_only=True)
-    has_target = bool(target_args or getattr(message, "reply_to_message", None))
-    if has_target and selected_id is None:
-        bot.reply_to(message, _command_hint_text('Не удалось определить одну цель удаления'))
+    current_id = int(message.message_id)
+    reply = getattr(message, "reply_to_message", None)
+    reply_id = int(getattr(reply, "message_id", 0) or 0)
+    invalid_reply = reply is not None and (
+        getattr(getattr(reply, "chat", None), "id", None) != chat_id or not 0 < reply_id < current_id
+    )
+    unavailable_reply = reply is None and (
+        getattr(message, "external_reply", None) is not None or getattr(message, "quote", None) is not None
+    )
+    if invalid_reply or unavailable_reply:
+        bot.reply_to(message, _command_hint_text('Не удалось определить одну цель удаления', always_show=True))
         return
-    target_id = int(selected_id) if selected_id and (not private or selected_id == BOT_ID) else user_id
 
-    delete_command_separately = not has_quantity
+    has_target = bool(target_args or reply_id)
+    target_id = None
+    if not delete_all or has_target:
+        selected_id, _ = resolve_target_from_reply_or_args(message, target_spec, direct_only=True)
+        if has_target and selected_id is None:
+            bot.reply_to(message, _command_hint_text('Не удалось определить одну цель удаления', always_show=True))
+            return
+        target_id = int(selected_id) if selected_id and (not private or selected_id == BOT_ID) else user_id
+
+    delete_command = _autodelete_users_enabled(chat_id)
+    delete_command_separately = delete_command and not (has_quantity or delete_all)
     if not private and (target_id != BOT_ID or delete_command_separately):
         rights = get_bot_chat_admin_rights(chat_id)
         can_delete = rights["is_admin"] and (chat_type == "group" or rights["can_delete_messages"])
         if not can_delete:
-            bot.reply_to(message, _command_hint_text('Боту нужны права на удаление сообщений в этом чате'))
+            bot.reply_to(message, _command_hint_text('Боту нужны права на удаление сообщений в этом чате', always_show=True))
             return
 
-    current_id = int(message.message_id)
-    if target_id == user_id:
-        _stats_record_message(message)
-    boundary = current_id if delete_command_separately else current_id + 1
-    cutoff = int(now_ts()) - 48 * 3600
-    stopped = False
+    if reply_id:
+        _stats_record_message(reply)
+        boundary = current_id if delete_all else reply_id + 1
+    else:
+        if target_id is None or target_id == user_id:
+            _stats_record_message(message)
+        boundary = current_id + int(delete_command and not delete_command_separately)
+
+    filters = "chat_id=? AND deleted=0 AND sent_ts>?"
+    params = [chat_id, int(now_ts()) - 48 * 3600]
+    if target_id is not None:
+        filters += " AND user_id=?"
+        params.append(target_id)
+    deletion_error = None
 
     def delete_one(message_id: int) -> bool:
-        nonlocal stopped
-        try:
-            return bool(bot.delete_message(chat_id, message_id))
-        except Exception as error:
-            error_text = str(error).lower()
-            if "message to delete not found" in error_text:
-                _stats_mark_message_deleted(chat_id, message_id)
-            elif "message can't be deleted" not in error_text:
-                send_error_report("handle_chat_delete_messages", error)
-                stopped = True
-            return False
+        nonlocal deletion_error
+        while True:
+            try:
+                return bool(bot.delete_message(chat_id, message_id))
+            except Exception as error:
+                error_text = str(error).lower()
+                delay = _telegram_retry_after(error)
+                if delay and (getattr(error, "error_code", None) == 429 or "too many requests" in error_text):
+                    time.sleep(delay)
+                    continue
+                if "message to delete not found" in error_text:
+                    _stats_mark_message_deleted(chat_id, message_id)
+                elif "message can't be deleted" not in error_text:
+                    deletion_error = error
+                return False
 
     deleted_command = int(delete_command_separately and delete_one(current_id))
     deleted = 0
-    while deleted < requested and not stopped:
+    while deletion_error is None and (delete_all or deleted < requested):
+        batch_size = 100 if delete_all else min(100, requested - deleted)
         rows = db_all(
-            "SELECT message_id FROM message_stats "
-            "WHERE chat_id=? AND user_id=? AND deleted=0 AND sent_ts>? AND message_id<? "
+            f"SELECT message_id FROM message_stats WHERE {filters} AND message_id<? "
             "ORDER BY message_id DESC LIMIT ?",
-            (chat_id, target_id, cutoff, boundary, min(100, requested - deleted)),
+            (*params, boundary, batch_size),
         ) or []
         if not rows:
             break
@@ -27958,7 +28043,7 @@ def handle_chat_delete_messages(message, parsed: Parsed):
             boundary = message_id
             if delete_one(message_id):
                 deleted += 1
-            if stopped:
+            if deletion_error is not None:
                 break
 
     target_label = ""
@@ -27970,11 +28055,22 @@ def handle_chat_delete_messages(message, parsed: Parsed):
         else:
             name = str(target_id)
         target_label = f" {h(name)}"
-    bot.send_message(
-        chat_id,
-        f"Готово!\n🗑️ Удалено сообщений{target_label}: {deleted + deleted_command}",
-        parse_mode="HTML",
-    )
+    heading = "Готово!" if deletion_error is None else "⚠️ Не удалось завершить удаление."
+    thread_id = getattr(message, "message_thread_id", None) if getattr(message, "is_topic_message", False) else None
+    try:
+        bot.send_message(
+            chat_id,
+            f"{heading}\n🗑️ Удалено сообщений{target_label}: {deleted + deleted_command}",
+            parse_mode="HTML",
+            message_thread_id=thread_id,
+            reply_parameters=telebot.types.ReplyParameters(
+                message_id=current_id,
+                allow_sending_without_reply=True,
+            ),
+        )
+    finally:
+        if deletion_error is not None:
+            send_error_report("handle_chat_delete_messages", deletion_error)
 
 # АВТОУДАЛЕНИЕ
 def handle_chat_autodelete_commands(message, parsed: Parsed):
@@ -36361,8 +36457,74 @@ def cb_balance_synth_ui(cq):
         except Exception:
             pass
 
+# ИНЛАЙН-ЗАРАЖЕНИЕ
+_INLINE_INFECTION_LOCK = threading.Lock()
+_INLINE_INFECTION_CARDS = set()
+_INLINE_INFECTION_ATTACKERS = set()
+_INLINE_INFECTION_COMPLETED = {}
+_INLINE_INFECTION_CALLBACKS = {}
+_INLINE_INFECTION_ACKS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="inline-infect-ack")
+
+def _answer_inline_infection(cq_id: str):
+    def answer():
+        try:
+            _safe_answer_callback_query(cq_id)
+        except Exception as error:
+            send_error_report("inline_infect.answer", error)
+
+    _INLINE_INFECTION_ACKS.submit(answer)
+
+def _run_inline_infection(cq, message, parsed, edit_ctx: dict, *, inline_address: str = ""):
+    inline_id = edit_ctx["inline_id"]
+    actor_id = int(cq.from_user.id)
+    now = time.monotonic()
+    received_at = getattr(cq, "_biowar_received_at", now)
+    with _INLINE_INFECTION_LOCK:
+        for history in (_INLINE_INFECTION_COMPLETED, _INLINE_INFECTION_CALLBACKS):
+            while history:
+                oldest = next(iter(history))
+                if history[oldest] >= now - 60:
+                    break
+                history.pop(oldest)
+        allowed = (
+            inline_id not in _INLINE_INFECTION_CARDS
+            and actor_id not in _INLINE_INFECTION_ATTACKERS
+            and cq.id not in _INLINE_INFECTION_CALLBACKS
+            and received_at > _INLINE_INFECTION_COMPLETED.get(inline_id, -1)
+        )
+        if allowed:
+            _INLINE_INFECTION_CARDS.add(inline_id)
+            _INLINE_INFECTION_ATTACKERS.add(actor_id)
+            _INLINE_INFECTION_CALLBACKS[cq.id] = now
+
+    released = False
+    def finish_edit():
+        nonlocal released
+        with _INLINE_INFECTION_LOCK:
+            if released:
+                return
+            released = True
+            _INLINE_INFECTION_COMPLETED.pop(inline_id, None)
+            _INLINE_INFECTION_COMPLETED[inline_id] = time.monotonic()
+            _INLINE_INFECTION_CARDS.discard(inline_id)
+
+    if not allowed:
+        _answer_inline_infection(cq.id)
+        return
+    try:
+        edit_ctx["on_done"] = finish_edit
+        _answer_inline_infection(cq.id)
+        handle_infect_command(message, parsed, edit_ctx=edit_ctx, actor_user=cq.from_user,
+                              inline_address=inline_address)
+    finally:
+        with _INLINE_INFECTION_LOCK:
+            _INLINE_INFECTION_ATTACKERS.discard(actor_id)
+        if edit_ctx.pop("on_done", None) is not None:
+            finish_edit()
+
 @bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(f"{INFUI_TAG}:"))
 def cb_infect_retry(cq):
+    inline_answered = False
     try:
         info = _parse_infect_cb(cq.data or "")
         if not info:
@@ -36453,6 +36615,11 @@ def cb_infect_retry(cq):
             fm.message_id = 0
             edit_ctx = {"inline_id": cq.inline_message_id} if cq.inline_message_id else None
 
+        if edit_ctx and edit_ctx.get("inline_id"):
+            inline_answered = True
+            _run_inline_infection(cq, fm, parsed, edit_ctx, inline_address=inline_address)
+            return
+
         _safe_answer_callback_query(cq.id)
         handle_infect_command(
             fm,
@@ -36463,14 +36630,16 @@ def cb_infect_retry(cq):
         )
 
     except Exception as e:
-        send_error_report("cb_infect_retry", e)
         try:
-            _safe_answer_callback_query(cq.id)
+            if not inline_answered:
+                _safe_answer_callback_query(cq.id)
         except Exception:
             pass
+        send_error_report("cb_infect_retry", e)
 
 @bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("PATHUI:"))
 def cb_pathogens_ui(cq):
+    inline_answered = False
     try:
         info = _pathogens_ui_parse(cq.data or "")
         if not info:
@@ -36491,6 +36660,9 @@ def cb_pathogens_ui(cq):
             return
 
         if kind == "INFO":
+            if cq.inline_message_id:
+                inline_answered = True
+                _answer_inline_infection(cq.id)
             text = render_pathogen_brief(int(owner_id))
             rm = kb_pathogen_info(int(owner_id))
 
@@ -36512,7 +36684,8 @@ def cb_pathogens_ui(cq):
                     disable_web_page_preview=True
                 )
 
-            bot.answer_callback_query(cq.id)
+            if not cq.inline_message_id:
+                bot.answer_callback_query(cq.id)
             return
 
         class _P:
@@ -36582,6 +36755,10 @@ def cb_pathogens_ui(cq):
             if cq.inline_message_id:
                 edit_ctx.update({"inline_id": cq.inline_message_id})
 
+        if edit_ctx.get("inline_id"):
+            inline_answered = True
+            _run_inline_infection(cq, fm, parsed, edit_ctx)
+            return
         handle_infect_command(
             fm,
             parsed,
@@ -36591,11 +36768,12 @@ def cb_pathogens_ui(cq):
 
         bot.answer_callback_query(cq.id)
     except Exception as e:
-        send_error_report("cb_pathogens_ui", e)
         try:
-            bot.answer_callback_query(cq.id)
+            if not inline_answered:
+                bot.answer_callback_query(cq.id)
         except Exception:
             pass
+        send_error_report("cb_pathogens_ui", e)
 
 @bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(f"{LABUI_TAG}:"))
 def cb_lab_ui(cq):
@@ -42890,6 +43068,13 @@ def _send_infection_result(message, attacker_id: int, text: str, reply_markup=No
 
         return sent
 
+def _send_inline_infection_notifications(notices: tuple):
+    for send in notices:
+        try:
+            send()
+        except Exception as error:
+            send_error_report("inline_infect.notify", error)
+
 def handle_infect_command(
     message, parsed: Parsed, edit_ctx: Optional[dict] = None, actor_user=None, *,
     guest_query_id: str = "", inline_address: str = "",
@@ -42901,6 +43086,8 @@ def handle_infect_command(
     attacker_id = int(actor.id)
     upsert_user(actor)
     _merge_placeholder_to_real_user(actor)
+    inline_result = bool(edit_ctx and edit_ctx.get("inline_id"))
+    pending_notices = []
 
     def _emit(text: str, reply_markup=None, *, result: bool = False):
         if guest_query_id:
@@ -42922,13 +43109,19 @@ def handle_infect_command(
             msg_id = edit_ctx.get("msg_id")
 
             if inline_id:
+                on_done = edit_ctx.get("on_done")
                 limited_edit_message_text(
                     text=text,
                     inline_id=inline_id,
                     parse_mode="HTML",
                     reply_markup=reply_markup,
-                    disable_web_page_preview=True
+                    disable_web_page_preview=True,
+                    on_done=on_done,
                 )
+                edit_ctx.pop("on_done", None)
+                if pending_notices:
+                    bot.worker_pool.put(_send_inline_infection_notifications, tuple(pending_notices))
+                    pending_notices.clear()
                 return
 
             if chat_id and msg_id:
@@ -42980,6 +43173,26 @@ def handle_infect_command(
             return None
 
         return send_user_notification(tid, text)
+
+    def _deliver_notice(tid: int, text: str, *, ids: bool = False, reveal: bool = False) -> bool:
+        def send():
+            notice = _notify_target(tid, text)
+            if not notice:
+                return False
+            if ids:
+                if reveal:
+                    db_exec(
+                        "UPDATE infections SET known_to_target=1 WHERE attacker_id=? AND target_id=? AND start_ts=?",
+                        (attacker_id, tid, now),
+                        commit=True,
+                    )
+                autoanswer_trigger(tid, attacker_id, int(notice.chat.id), int(notice.message_id), "IDS")
+            return True
+
+        if inline_result:
+            pending_notices.append(send)
+            return False
+        return send()
 
     # организатор
     att_un = getattr(actor, "username", "") or ""
@@ -43395,16 +43608,9 @@ def handle_infect_command(
                                 organizer_tag=organizer_tag,
                                 result_text=result_text
                             )
-                            ids_msg = _notify_target(int(target_id), ids_text)
-                            if ids_msg:
-                                db_exec(
-                                    "UPDATE infections SET known_to_target=1 WHERE attacker_id=? AND target_id=?",
-                                    (int(attacker_id), int(target_id)),
-                                    commit=True
-                                )
-                                autoanswer_trigger(int(target_id), attacker_id, int(ids_msg.chat.id), int(ids_msg.message_id), "IDS")
+                            _deliver_notice(int(target_id), ids_text, ids=True, reveal=True)
                         else:
-                            _notify_target(int(target_id), target_notice)
+                            _deliver_notice(int(target_id), target_notice)
                 except Exception:
                     pass
 
@@ -43475,10 +43681,7 @@ def handle_infect_command(
                     organizer_tag=organizer_tag,
                     result_text=result_text
                 )
-                ids_msg = _notify_target(int(target_id), ids_text)
-                if ids_msg:
-                    ids_sent = True
-                    autoanswer_trigger(int(target_id), attacker_id, int(ids_msg.chat.id), int(ids_msg.message_id), "IDS")
+                ids_sent = _deliver_notice(int(target_id), ids_text, ids=True)
             _emit(
                 header +
                 f"💢 Попытка заразить «{target_tag}» провалилась...\n"
@@ -43551,10 +43754,7 @@ def handle_infect_command(
                 organizer_tag=organizer_tag,
                 result_text=result_text
             )
-            ids_msg = _notify_target(int(target_id), ids_text)
-            if ids_msg:
-                ids_sent = True
-                autoanswer_trigger(int(target_id), attacker_id, int(ids_msg.chat.id), int(ids_msg.message_id), "IDS")
+            ids_sent = _deliver_notice(int(target_id), ids_text, ids=True)
         rem_row = db_one("SELECT COALESCE(ready_pathogens,0) AS rp FROM labs WHERE user_id=?", (attacker_id,))
         rem = int(rem_row["rp"] if rem_row else 0)
         _emit(
@@ -43734,9 +43934,7 @@ def handle_infect_command(
                     organizer_tag=organizer_tag,
                     result_text=result_text
                 )
-                ids_msg = _notify_target(int(tid), ids_text)
-                if ids_msg:
-                    autoanswer_trigger(int(tid), attacker_id, int(ids_msg.chat.id), int(ids_msg.message_id), "IDS")
+                _deliver_notice(int(tid), ids_text, ids=True)
             continue
         
         last_evt = False
@@ -43775,9 +43973,7 @@ def handle_infect_command(
                     organizer_tag=organizer_tag,
                     result_text=result_text
                 )
-                ids_msg = _notify_target(int(tid), ids_text)
-                if ids_msg:
-                    autoanswer_trigger(int(tid), attacker_id, int(ids_msg.chat.id), int(ids_msg.message_id), "IDS")
+                _deliver_notice(int(tid), ids_text, ids=True)
             continue
 
         succ += 1
@@ -43916,16 +44112,9 @@ def handle_infect_command(
                         organizer_tag=organizer_tag,
                         result_text=result_text
                     )
-                    ids_msg = _notify_target(int(tid), ids_text)
-                    if ids_msg:
-                        db_exec(
-                            "UPDATE infections SET known_to_target=1 WHERE attacker_id=? AND target_id=?",
-                            (int(attacker_id), int(tid)),
-                            commit=True
-                        )
-                        autoanswer_trigger(int(tid), attacker_id, int(ids_msg.chat.id), int(ids_msg.message_id), "IDS")
+                    _deliver_notice(int(tid), ids_text, ids=True, reveal=True)
                 else:
-                    _notify_target(int(tid), notice)
+                    _deliver_notice(int(tid), notice)
         except Exception:
             pass
 
