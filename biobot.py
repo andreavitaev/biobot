@@ -326,6 +326,16 @@ def _rp_action_text_for_output(action: dict, actor_gender: str = "") -> str:
     if common:
         return common
 
+    if action.get("source") == "personal":
+        gendered = {"female": female, "male": male, "neutral": action.get("action_text_neutral", "")}.get(g)
+        if gendered:
+            return gendered
+        if action.get("target_mode") == "actor_forms":
+            return legacy
+        if g == "neutral":
+            return "{я} → {цель} · " + action["trigger"]
+        return male or female or legacy
+
     if g == "neutral":
         return action.get("action_text_neutral") or f"выполнило действие «{action['trigger']}» с"
 
@@ -361,7 +371,7 @@ def _mrp_marker_mode(action_text: str) -> str:
         return "target"
     return ""
 
-def _mrp_modifiers_icons(_unused_target_mode: str, action_text: str) -> str:
+def _mrp_modifiers_icons(action_text: str) -> str:
     mode = _mrp_marker_mode(action_text)
 
     if mode == "actor":
@@ -372,8 +382,38 @@ def _mrp_modifiers_icons(_unused_target_mode: str, action_text: str) -> str:
         return "🆎"
     return ""
 
-def _split_personal_mrp_action_text_variants(raw_text: str) -> dict:
-    txt = re.sub(r"\s+", " ", str(raw_text or "").strip())
+def _split_personal_mrp_action_text_variants(raw_text: str, target_mode: str = "") -> dict:
+    def clean(text: str) -> str:
+        text = re.sub(r"\s+", " ", str(text or "").strip())
+        return re.sub(r"\{(?:я|цель)\}", lambda m: m.group().lower(), text, flags=re.IGNORECASE)
+
+    if target_mode == "actor_forms":
+        try:
+            forms = json.loads(raw_text)
+        except (TypeError, ValueError):
+            forms = {}
+        if not isinstance(forms, dict):
+            forms = {}
+        default = clean(forms.get("default", ""))
+        return {
+            "action_text": default,
+            "action_text_common": "",
+            "action_text_female": clean(forms.get("female", "")),
+            "action_text_male": clean(forms.get("male", "")),
+            "action_text_neutral": clean(forms.get("neutral", "")),
+        }
+
+    if target_mode == "actor_common":
+        common = clean(raw_text)
+        return {
+            "action_text": common,
+            "action_text_common": common,
+            "action_text_female": "",
+            "action_text_male": "",
+        }
+
+    # В базе остаются старые действия с вариантами через «/».
+    txt = clean(raw_text)
     if not txt:
         return {
             "action_text": "",
@@ -536,8 +576,8 @@ def load_personal_rp_actions(user_id: int) -> dict:
         if not key:
             continue
 
-        raw_action_text = (r["action_text"] or "").strip()
-        text_variants = _split_personal_mrp_action_text_variants(raw_action_text)
+        target_mode = str(r["target_mode"] or "").strip()
+        text_variants = _split_personal_mrp_action_text_variants(r["action_text"] or "", target_mode)
 
         out[key] = {
             "source": "personal",
@@ -547,12 +587,8 @@ def load_personal_rp_actions(user_id: int) -> dict:
             "premium_id": _normalize_custom_emoji_id(r["premium_id"], verify_live=True),
             "trigger": (r["trigger"] or "").strip(),
             "trigger_key": key,
-            "action_text": raw_action_text,
-            "action_text_common": text_variants["action_text_common"],
-            "action_text_female": text_variants["action_text_female"],
-            "action_text_male": text_variants["action_text_male"],
-            "action_text_neutral": text_variants.get("action_text_neutral", ""),
-            "target_mode": "",
+            **text_variants,
+            "target_mode": target_mode,
             "stat1": "",
             "stat2": "",
             "uses_count": int(r["uses_count"] or 0),
@@ -589,8 +625,8 @@ def _resolve_rp_action_ref(action_ref: str, actor_id: int):
         )
         if not row:
             return None
-        raw_action_text = (row["action_text"] or "").strip()
-        text_variants = _split_personal_mrp_action_text_variants(raw_action_text)
+        target_mode = str(row["target_mode"] or "").strip()
+        text_variants = _split_personal_mrp_action_text_variants(row["action_text"] or "", target_mode)
 
         return {
             "source": "personal",
@@ -600,12 +636,8 @@ def _resolve_rp_action_ref(action_ref: str, actor_id: int):
             "premium_id": _normalize_custom_emoji_id(row["premium_id"], verify_live=True),
             "trigger": (row["trigger"] or "").strip(),
             "trigger_key": (row["trigger_key"] or "").strip(),
-            "action_text": raw_action_text,
-            "action_text_common": text_variants["action_text_common"],
-            "action_text_female": text_variants["action_text_female"],
-            "action_text_male": text_variants["action_text_male"],
-            "action_text_neutral": text_variants.get("action_text_neutral", ""),
-            "target_mode": "",
+            **text_variants,
+            "target_mode": target_mode,
             "stat1": "",
             "stat2": "",
             "uses_count": int(row["uses_count"] or 0),
@@ -636,52 +668,73 @@ def _inc_personal_rp_use(action: dict):
         commit=True
     )
 
+# Создание личных РП-команд и формулировки по полу автора.
+_MRP_CREATE_FORMAT = (
+    "• с учетом пола автора:\n"
+    "\"<code>+мрп</code>\" <b>[название] / [эмодзи] [айди премиум-эмодзи (не обязательно)]</b>\n"
+    "<b>[пол: м, ж, б]: [текст рп действия]</b>\n<b>[пол: м, ж, б]: [текст рп действия]</b>\n. . .\n"
+    "• без учёта пола автора:\n"
+    "\"<code>+Мрп</code>\" <b>[название] / [эмодзи] [айди премиум-эмодзи (не обязательно)] / [текст рп действия]</b>\n"
+)
+_MRP_GENDER_ALIASES = {
+    "м": "male", "муж": "male", "мужской": "male",
+    "ж": "female", "жен": "female", "женский": "female",
+    "б": "neutral", "без п": "neutral", "без пола": "neutral",
+}
+
 def _parse_mrp_create_from_text(text: str):
-    raw = strip_bio_prefix((text or "").strip())
-    if not raw:
+    first, _, body_lines = (text or "").strip().partition("\n")
+    first = strip_bio_prefix(first.lstrip("/.").strip())
+    header = re.fullmatch(r"\+\s*мрп\s+(.+)", first, flags=re.IGNORECASE)
+    if not header:
         return None
 
-    first, _, _ = raw.partition("\n")
-    first = first.strip()
-
-    if first.startswith("+"):
-        first = first[1:].lstrip()
-
-    low = first.lower()
-    if not low.startswith("мрп "):
+    parts = [p.strip() for p in header.group(1).split("/", 2)]
+    if len(parts) < 2 or not parts[0]:
         return None
+    trigger = normalize(parts[0])
+    emoji_words = parts[1].split()
+    premium_id_raw = emoji_words.pop() if emoji_words and emoji_words[-1].isdecimal() else ""
+    emoji = " ".join(emoji_words)
 
-    body = first[4:].strip()
-    parts = [p.strip() for p in body.split("/", 2)]
-    if len(parts) != 3:
-        return None
+    target_mode = "actor_common"
+    if len(parts) == 3 and parts[2]:
+        action_text = parts[2]
+    else:
+        forms = {}
+        for line in body_lines.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            label, sep, phrase = line.partition(":")
+            gender = _MRP_GENDER_ALIASES.get(normalize(label).casefold()) if sep else None
+            if gender:
+                phrase = phrase.strip()
+                if not phrase or gender in forms:
+                    return None
+                forms[gender] = phrase
+            elif not forms:
+                phrase = line
+            else:
+                return None
+            forms.setdefault("default", phrase)
 
-    trigger = re.sub(r"\s+", " ", parts[0].strip())
-    emoji_part = re.sub(r"\s+", " ", parts[1].strip())
-    action_text = parts[2].strip()
-
-    if not trigger or not action_text:
-        return None
-
-    emoji = ""
-    premium_id = ""
-
-    ep = emoji_part.split()
-    if ep:
-        emoji = ep[0].strip()
-    if len(ep) >= 2:
-        premium_id = ep[1].strip()
-
-    premium_id_raw = str(premium_id or "").strip()
-    premium_id = _normalize_custom_emoji_id(premium_id_raw)
+        if not forms:
+            return None
+        if len(forms) == 1:
+            action_text = forms["default"]
+        else:
+            target_mode = "actor_forms"
+            action_text = json.dumps(forms, ensure_ascii=False)
 
     return {
         "trigger": trigger,
         "trigger_key": _normalize_rp_trigger(trigger),
         "emoji": emoji,
-        "premium_id": premium_id,
+        "premium_id": _normalize_custom_emoji_id(premium_id_raw),
         "premium_id_raw": premium_id_raw,
         "action_text": action_text,
+        "target_mode": target_mode,
     }
 
 def render_personal_rp_list_text(user_id: int) -> str:
@@ -693,6 +746,7 @@ def render_personal_rp_list_text(user_id: int) -> str:
         (int(user_id),)
     ) or []
 
+    actor_gender = get_user_gender(int(user_id)) if rows else ""
     lines = ["📋 Ваш список личных рп команд:", ""]
     lines.append("№ | emoji | название → кол-во использований")
 
@@ -701,21 +755,26 @@ def render_personal_rp_list_text(user_id: int) -> str:
     else:
         lines.append("<blockquote expandable>")
         for idx, r in enumerate(rows, 1):
-            emo = rp_premium_emoji_html((r["emoji"] or "").strip(), (r["premium_id"] or "").strip())
+            emo = rp_premium_emoji_html((r["emoji"] or "").strip(), (r["premium_id"] or "").strip(), keep_rest=True)
             lines.append(
                 f"{idx}.{emo}| <code>{h((r['trigger'] or '').strip())}</code> → {int(r['uses_count'] or 0)}"
             )
 
-            mods = _mrp_modifiers_icons("", (r["action_text"] or "").strip())
+            mode = str(r["target_mode"] or "").strip()
+            action = _split_personal_mrp_action_text_variants(r["action_text"] or "", mode)
+            action.update(source="personal", target_mode=mode, trigger=r["trigger"] or "")
+            mods = _mrp_modifiers_icons(_rp_action_text_for_output(action, actor_gender))
             if mods:
                 lines.append(f"модификаторы: {mods}")
 
         lines.append("</blockquote>")
 
-    lines.append("💬 Чтобы создать личную рп команду, введите\n\"<code>+Мрп</code>\" <b>[название] / [эмодзи] [айди премиум эмодзи (не обязятельно)] / [текст рп действия]</b>")
+    lines.append("<blockquote>")
+    lines.append(f"💬 Чтобы создать личную рп команду, введите:\n{_MRP_CREATE_FORMAT}")
     lines.append("Чтобы удалить личную рп команду — \"<code>-Мрп</code>\" <b>[название / номер]</b>")
     lines.append("Чтобы удалить все личные рп команды — \"<code>!удалить все мрп</code>\"")
     lines.append(f'<b>{bot_feature_link("Подробнее", URL_COMMANDS_MRP)}</b>')
+    lines.append("</blockquote>")
 
     return "\n".join(lines)
 
@@ -1305,7 +1364,8 @@ class EditLimiter:
 
         self._lock = threading.RLock()
         self._cv = threading.Condition(self._lock)
-        self._pq = [] 
+        self._pq = []
+        self._priority_pq = []
         self._counter = itertools.count()
         self._latest_req: Dict[tuple, int] = {}
 
@@ -1314,7 +1374,6 @@ class EditLimiter:
 
         t = threading.Thread(target=self._run, daemon=True)
         t.start()
-
 
     def _compute_due(self, target: tuple, now: Optional[float] = None) -> float:
         now = time.time() if now is None else now
@@ -1325,7 +1384,7 @@ class EditLimiter:
 
     def edit_text(self, *, text: str, reply_markup=None, parse_mode: str = None,
                   inline_id: str = None, chat_id: int = None, msg_id: int = None,
-                  disable_web_page_preview: bool = None, on_done=None):
+                  disable_web_page_preview: bool = None, on_done=None, priority: bool = False):
         if inline_id:
             target = ("inline", inline_id)
         else:
@@ -1337,29 +1396,37 @@ class EditLimiter:
             self._latest_req[target] = req_id
             job = _EditJob(due, target, req_id, text, reply_markup, parse_mode, inline_id, chat_id, msg_id,
                            disable_web_page_preview, on_done=on_done)
-            heapq.heappush(self._pq, (job.due, next(self._counter), job))
+            pq = self._priority_pq if priority else self._pq
+            heapq.heappush(pq, (job.due, next(self._counter), job))
             self._cv.notify()
         return True
 
     def _run(self):
         while True:
             with self._lock:
-                if not self._pq:
+                if not self._pq and not self._priority_pq:
                     self._cv.wait(timeout=0.5)
                     continue
-                due, _, job = self._pq[0]
                 now = time.time()
+                priority_pq = self._priority_pq
+                if priority_pq and (
+                    not self._pq or priority_pq[0][0] <= now or priority_pq[0][0] < self._pq[0][0]
+                ):
+                    pq = priority_pq
+                else:
+                    pq = self._pq
+                due, _, job = pq[0]
                 if due > now:
                     self._cv.wait(timeout=min(0.5, due - now))
                     continue
-                heapq.heappop(self._pq)
+                heapq.heappop(pq)
 
                 stale = self._latest_req.get(job.target) != job.req_id
                 if not stale:
                     next_due = max(job.due, self._compute_due(job.target, now))
                     if next_due > now:
                         job.due = next_due
-                        heapq.heappush(self._pq, (job.due, next(self._counter), job))
+                        heapq.heappush(pq, (job.due, next(self._counter), job))
                         continue
 
             retrying = False
@@ -1412,7 +1479,7 @@ class EditLimiter:
                     if delay:
                         retrying = True
                         job.due = time.time() + delay
-                        heapq.heappush(self._pq, (job.due, next(self._counter), job))
+                        heapq.heappush(pq, (job.due, next(self._counter), job))
                         self._cv.notify()
                         continue
 
@@ -1426,7 +1493,7 @@ EDIT_LIMITER = EditLimiter(bot, global_gap_sec=0.12, per_target_gap_sec=1.05)
 
 def limited_edit_message_text(*, text: str, reply_markup=None, parse_mode: str = None,
                               inline_id: str = None, chat_id: int = None, msg_id: int = None,
-                              disable_web_page_preview: bool = None, on_done=None):
+                              disable_web_page_preview: bool = None, on_done=None, priority: bool = False):
     
     if inline_id and getattr(_CHAT_NAME_CTX, "group_inline", False):
         _mark_inline_group_keyboard(reply_markup)
@@ -1440,6 +1507,7 @@ def limited_edit_message_text(*, text: str, reply_markup=None, parse_mode: str =
             msg_id=msg_id,
             disable_web_page_preview=disable_web_page_preview,
             on_done=on_done,
+            priority=priority,
         )
     except Exception:
         try:
@@ -2363,97 +2431,39 @@ def premium_emoji_html(emoji: str) -> str:
         return f'<tg-emoji emoji-id="{h(eid)}">{h(emo)}</tg-emoji>'
     return emo
 
-def _rp_pick_single_fallback_emoji(emoji_text: str) -> str:
-    raw = re.sub(r"\s+", " ", str(emoji_text or "").strip())
-    if not raw:
-        return ""
+def _rp_emoji_cluster_end(text: str, start: int) -> int:
+    end = start + 1
+    size = len(text)
+    if 0x1F1E6 <= ord(text[start]) <= 0x1F1FF:
+        if end < size and 0x1F1E6 <= ord(text[end]) <= 0x1F1FF:
+            end += 1
 
-    parts = [p for p in raw.split(" ") if p]
-    token = parts[0] if parts else raw
-    if not token:
-        return ""
-
-    out = token[0]
-    i = 1
-
-    while i < len(token):
-        ch = token[i]
+    while end < size:
+        ch = text[end]
         cp = ord(ch)
-
-        if cp in (0xFE0E, 0xFE0F):  ## VS15/VS16
-            out += ch
-            i += 1
-            continue
-
-        if 0x1F3FB <= cp <= 0x1F3FF:  ## skin tone modifiers
-            out += ch
-            i += 1
-            continue
-
-        if unicodedata.combining(ch):
-            out += ch
-            i += 1
-            continue
-
-        if ch == "\u200d":  ## ZWJ
-            out += ch
-            i += 1
-            if i < len(token):
-                out += token[i]
-                i += 1
-                continue
+        if (cp in (0xFE0E, 0xFE0F, 0x20E3) or 0x1F3FB <= cp <= 0x1F3FF
+                or 0xE0020 <= cp <= 0xE007F or unicodedata.combining(ch)):
+            end += 1
+        elif ch == "\u200d" and end + 1 < size and not text[end + 1].isspace():
+            end += 2
+        else:
             break
+    return end
 
-        break
-
-    return out
+def _rp_pick_single_fallback_emoji(emoji_text: str) -> str:
+    raw = str(emoji_text or "").strip()
+    return raw[:_rp_emoji_cluster_end(raw, 0)] if raw else ""
 
 def _rp_count_emoji_clusters(emoji_text: str) -> int:
-    raw = re.sub(r"\s+", " ", str(emoji_text or "").strip())
-    if not raw:
-        return 0
-
+    raw = str(emoji_text or "")
     count = 0
-    i = 0
-    n = len(raw)
-
-    while i < n:
-        ch = raw[i]
-
-        if ch.isspace():
-            i += 1
-            continue
-
-        count += 1
-        i += 1
-
-        while i < n:
-            ch2 = raw[i]
-            cp2 = ord(ch2)
-
-            if ch2.isspace():
-                break
-
-            if cp2 in (0xFE0E, 0xFE0F):  ## VS15/VS16
-                i += 1
-                continue
-
-            if 0x1F3FB <= cp2 <= 0x1F3FF:  ## skin tone modifiers
-                i += 1
-                continue
-
-            if unicodedata.combining(ch2):
-                i += 1
-                continue
-
-            if ch2 == "\u200d":  ## ZWJ
-                i += 1
-                if i < n:
-                    i += 1
-                continue
-
-            break
-
+    pos = 0
+    while pos < len(raw):
+        if raw[pos].isspace():
+            pos += 1
+        else:
+            count += 1
+            pos = _rp_emoji_cluster_end(raw, pos)
     return count
 
 def _rp_plain_emoji_html(emoji_text: str) -> str:
@@ -3073,6 +3083,7 @@ def _bot_reply_to_premium(message, text, *args, **kwargs):
     # ДОСТАВКА ГОТОВОГО ОТВЕТА
     send_kwargs = dict(kwargs)
     no_pm_fallback = bool(send_kwargs.pop("_no_pm_fallback", False))
+    raise_group_write_denial = bool(send_kwargs.pop("_raise_group_write_denial", False))
 
     try:
         actor = getattr(message, "from_user", None)
@@ -3105,6 +3116,8 @@ def _bot_reply_to_premium(message, text, *args, **kwargs):
 
                 chat_type = str(getattr(getattr(message, "chat", None), "type", "") or "").lower()
                 if chat_type in ("group", "supergroup") and _is_send_text_forbidden_error(e):
+                    if raise_group_write_denial:
+                        raise
                     if no_pm_fallback:
                         return None
                     pm_kwargs = dict(kwargs)
@@ -3149,7 +3162,9 @@ def _bot_reply_to_premium(message, text, *args, **kwargs):
                 delattr(message, attr)
 
 def _bot_edit_message_text_premium(text, *args, **kwargs):
-    return _REAL_BOT_EDIT_MESSAGE_TEXT(_premium_text_payload(text), *args, **kwargs)
+    sent = _REAL_BOT_EDIT_MESSAGE_TEXT(_premium_text_payload(text), *args, **kwargs)
+    _quote_remember_dm(sent)
+    return sent
 
 def _bot_send_photo_premium(chat_id, photo, *args, **kwargs):
     kwargs = _premiumize_caption_kwargs(kwargs)
@@ -3896,7 +3911,17 @@ def _housekeeping_daemon():
 
 # DB
 def init_db():
-    ## топ сообщений
+    # Числовые ID стикеров для цитат
+    db_exec("""
+        CREATE TABLE IF NOT EXISTS quote_stickers (
+            sticker_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            file_unique_id TEXT NOT NULL UNIQUE,
+            file_id TEXT NOT NULL,
+            image_file_id TEXT NOT NULL DEFAULT ''
+        )
+    """, commit=True)
+
+    # топ сообщений
     db_exec("""
         CREATE TABLE IF NOT EXISTS message_stats (
             chat_id INTEGER NOT NULL,
@@ -3910,7 +3935,7 @@ def init_db():
     db_exec("CREATE INDEX IF NOT EXISTS message_stats_chat_time ON message_stats(chat_id, sent_ts)", commit=True)
     db_exec("CREATE INDEX IF NOT EXISTS message_stats_user_time ON message_stats(user_id, sent_ts)", commit=True)
 
-    ## время
+    # время
     db_exec("""
     CREATE TABLE IF NOT EXISTS user_timezones (
         user_id INTEGER PRIMARY KEY,
@@ -3921,7 +3946,7 @@ def init_db():
     )
     """, commit=True)
 
-    ## настройки рантайма
+    # настройки рантайма
     db_exec("""
     CREATE TABLE IF NOT EXISTS bot_runtime_settings (
         key TEXT PRIMARY KEY,
@@ -3929,7 +3954,7 @@ def init_db():
     )
     """, commit=True)
 
-    ## таблицы пользователей
+    # таблицы пользователей
     db_exec("""
     CREATE TABLE IF NOT EXISTS users (
         user_id             INTEGER PRIMARY KEY,
@@ -4225,6 +4250,16 @@ def init_db():
             db_exec(sql, commit=True)
         except Exception:
             pass
+
+    db_exec("""
+    CREATE TABLE IF NOT EXISTS duel_dm_views (
+        kind       TEXT    NOT NULL,
+        ref_id     INTEGER NOT NULL,
+        user_id    INTEGER NOT NULL,
+        message_id INTEGER NOT NULL,
+        PRIMARY KEY (kind, ref_id, user_id)
+    );
+    """, commit=True)
 
     db_exec("""
     CREATE TABLE IF NOT EXISTS duel_bets (
@@ -8568,537 +8603,807 @@ def _calc_duel_levels_hint_text() -> str:
 COMMAND_HINT_TEXTS = {
     # Профиль, РП и личные параметры
     'Данных об этом пользователе пока нет': '📑 Данных об этом пользователе пока нет.',
+
     'Пользователь скрыл свой профиль': '🔒 Пользователь скрыл свой профиль.',
+
     'Этот пользователь не состоит в Корпорации': '📑 Этот пользователь не состоит в Корпорации.',
+
     'Корпорация не найдена': '📑 Корпорация не найдена.',
+
     'Укажите название или номер действия из настроек': (
         '📑 Укажите название или номер действия из настроек.'
     ),
+
     'Подсказка по командам: «Био рпсн инфо»': '📑 Подсказка по командам: «<code>Био рпсн инфо</code>»',
+
     'Неверный формат. Используйте +Мрп [название] / [эмодзи] [айди премиум эмодзи (не…': (
-        '📑 Неверный формат.\nИспользуйте <code>+Мрп</code> [название] / [эмодзи] [айди премиум эмодзи (не обязятельно)] / [текст рп действия].'
+        '📑 Неверный формат. Используйте:\n' + _MRP_CREATE_FORMAT
     ),
+
     'Подсказка команды': '📑 {0}',
+
     'Личная рп команда не найдена': '📑 Личная рп команда не найдена.',
+
     'У вас нет личных рп команд': '📑 У вас нет личных рп команд.',
+
     'Не удалось отправить список в личные сообщения. Напишите боту в л/с': (
         '📑 Не удалось отправить список в личные сообщения. Напишите боту в л/с.'
     ),
+
     'Вы запретили использование РП-команд. Для включения используйте команду «Био +рп»': (
         '🔒 Вы запретили использование РП-команд. Для включения используйте команду «<code>Био +рп</code>».'
     ),
+
     'Этот пользователь запретил РП-команды': '🔒 Этот пользователь запретил РП-команды.',
+
     'Ошибка команды. В базе знаний бота отсутствует информация об этом городе. Попробуйте…': (
         '⚠️ Ошибка команды. В базе знаний бота отсутствует информация об этом городе.\nПопробуйте другой город, или сообщите об ошибке в {0}{1}{2}'
     ),
+
     'Ошибка чтения файла. Не удалось загрузить часовой пояс. Повторите попытку. При…': (
         '⚠️ Ошибка чтения файла. Не удалось загрузить часовой пояс.\nПовторите попытку.\n\nПри возникновении трудностей, сообщите об ошибке в {0}{1}{2}'
     ),
+
     'Это настройки другого пользователя': 'Это настройки другого пользователя.',
+
     'Не удалось отправить информацию в личные сообщения. Сначала откройте личный чат с…': (
         '📑 Не удалось отправить информацию в личные сообщения. Сначала откройте личный чат с ботом.'
     ),
+
     'Игровые уведомления можно включить только в личных сообщениях или групповом чате': (
         '⚠️ Игровые уведомления можно включить только в личных сообщениях или групповом чате.'
     ),
+
     'Вы не состоите в Корпорации': '📑 Вы не состоите в Корпорации.',
+
     'Повторить действие пока нельзя': 'Повторить действие пока нельзя.',
+
     'Недостаточно био-опыта. Порог вступления …': '📝 Недостаточно био-опыта. Порог вступления {0}.',
+
     'Укажите пользователя или бота': '📑 Укажите пользователя или бота.',
+
     'Укажите цель в команде или ответом на сообщение': (
         '📑 Укажите цель в команде или ответом на сообщение.'
     ),
+
     'Пользователь не найден': '📑 Пользователь не найден.',
+
     'Эта кнопка доступна автору команды': 'Эта кнопка доступна автору команды.',
+
     'Настройка статуса доступна агентам': 'Настройка статуса доступна агентам.',
+
     'Эти настройки доступны только в личных сообщениях бота': (
         '📑 Эти настройки доступны только в личных сообщениях бота.'
     ),
+
     'Список действий изменился. Откройте настройки рп статистики заново': (
         '📝 Список действий изменился. Откройте настройки рп статистики заново.'
     ),
+
     'Это личные настройки владельца': 'Это личные настройки владельца.',
+
     'У вас нет активной Лаборатории': '📑 У вас нет активной Лаборатории.',
+
     'У отправителя отключены РП-команды': '📑 У отправителя отключены РП-команды.',
+
     'У вас отключены РП-команды': '📑 У вас отключены РП-команды.',
+
     'РП-действие недоступно': '📑 РП-действие недоступно.',
+
     'Кто не успел, тот опоздал': 'Кто не успел, тот опоздал.',
+
     'У этого предложения есть только принятие': '📑 У этого предложения есть только принятие.',
+
     'Вы не успели': 'Вы не успели.',
+
     'Сначала создайте лабораторию. Команда "Био лаб"': (
         '📑 Сначала создайте лабораторию. Команда "<code>Био лаб</code>".'
     ),
+
     'Менять название Корпорации может только её владелец': (
         '📑 Менять название Корпорации может только её владелец.'
     ),
+
     'Возможность менять название Корпорации ограничена. Обратитесь к агенту техподдержки': (
         '⛔ Возможность менять название Корпорации ограничена. Обратитесь к агенту техподдержки.'
     ),
+
     'Укажите новое название Корпорации': '📑 Укажите новое название Корпорации.',
+
     'Название Корпорации превышает максимальные 40 символов': (
         '📑 Название Корпорации превышает максимальные 40 символов.'
     ),
+
     'Zalgo отключён: Изменение названия Корпорации отменено': (
         '📑 Zalgo отключён: Изменение названия Корпорации отменено.'
     ),
+
     'Корпорация с таким названием уже существует': '📑 Корпорация с таким названием уже существует.',
+
     'Не удалось изменить название Корпорации': '📑 Не удалось изменить название Корпорации.',
+
     'Вы уже состоите в Корпорации': '📑 Вы уже состоите в Корпорации.',
+
     'Zalgo отключён: Создание Корпорации отменено': '📑 Zalgo отключён: Создание Корпорации отменено.',
+
     'Не удалось создать корпорацию': '📑 Не удалось создать корпорацию.',
+
     'Удалить Корпорацию может только владелец': '📑 Удалить Корпорацию может только владелец.',
+
     'Вы не состоите в корпорации': '📑 Вы не состоите в корпорации.',
+
     'Изменять тип Корпорации могут только владелец и заместители': (
         '📑 Изменять тип Корпорации могут только владелец и заместители.'
     ),
+
     'Изменять порог вступления могут только владелец и заместители': (
         '📑 Изменять порог вступления могут только владелец и заместители.'
     ),
+
     'В закрытом типе Корпорации приглашать новых участников могут только владелец и…': (
         '📑 В закрытом типе Корпорации приглашать новых участников могут только владелец и заместители.'
     ),
+
     'Этот пользователь уже состоит в Корпорации': '📑 Этот пользователь уже состоит в Корпорации.',
+
     'Этому игроку уже отправлено приглашение': '📑 Этому игроку уже отправлено приглашение.',
+
     'Не удалось отправить приглашение': '📑 Не удалось отправить приглашение.',
+
     'Назначать заместителей может только владелец Корпорации': (
         '📑 Назначать заместителей может только владелец Корпорации.'
     ),
+
     'Нельзя назначить заместителем самого себя': '📑 Нельзя назначить заместителем самого себя.',
+
     'Этот игрок не состоит в вашей Корпорации': '📑 Этот игрок не состоит в вашей Корпорации.',
+
     'Владелец уже обладает максимальными правами': '📑 Владелец уже обладает максимальными правами.',
+
     'Этот игрок уже является заместителем': '📑 Этот игрок уже является заместителем.',
+
     'Снимать права заместителя может только владелец Корпорации': (
         '📑 Снимать права заместителя может только владелец Корпорации.'
     ),
+
     'Вы не можете разжаловать самого себя': '📑 Вы не можете разжаловать самого себя',
+
     'Этот игрок не является заместителем Корпорации': (
         '📑 Этот игрок не является заместителем Корпорации.'
     ),
+
     'Исключать участников могут только владелец и заместители': (
         '📑 Исключать участников могут только владелец и заместители.'
     ),
+
     'Нельзя исключить самого себя. Используйте команду "Био покинуть"': (
         '📑 Нельзя исключить самого себя. Используйте команду "<code>Био покинуть</code>".'
     ),
+
     'Нельзя исключить владельца Корпорации': '📑 Нельзя исключить владельца Корпорации.',
+
     'Не удалось исключить игрока из Корпорации': '📑 Не удалось исключить игрока из Корпорации.',
+
     'Владелец не может покинуть свою Корпорацию': '📑 Владелец не может покинуть свою Корпорацию.',
+
     'Не удалось покинуть Корпорацию': '📑 Не удалось покинуть Корпорацию.',
+
     'Передавать права владельца может только текущий владелец Корпорации': (
         '📑 Передавать права владельца может только текущий владелец Корпорации.'
     ),
+
     'В вашей Корпорации некому передавать права владельца': (
         '📑 В вашей Корпорации некому передавать права владельца.'
     ),
+
     'Нельзя передать права владельца самому себе': '📑 Нельзя передать права владельца самому себе.',
+
     'Не удалось передать права владельца': '📑 Не удалось передать права владельца.',
+
     'Укажите корректное число для перевода': '📑 Укажите корректное число для перевода.',
+
     'Укажите, кому вы переводите био-материалы или био-ресурсы': (
         '📑 Укажите, кому вы переводите био-материалы или био-ресурсы.'
     ),
+
     'Нет смысла передавать средства самому себе': '📑 Нет смысла передавать средства самому себе.',
+
     'Переводить ресурсы и материалы можно только участникам своей Корпорации': (
         '📑 Переводить ресурсы и материалы можно только участникам своей Корпорации.'
     ),
+
     'Для вступления требуется как минимум био-опыта …': (
         '📑 Для вступления требуется как минимум био-опыта {0}.'
     ),
+
     'Не удалось вступить в Корпорацию': '📑 Не удалось вступить в Корпорацию.',
+
     'Ваша заявка уже находится на рассмотрении': '📑 Ваша заявка уже находится на рассмотрении.',
+
     'Не удалось отправить заявку на вступление': '📑 Не удалось отправить заявку на вступление.',
+
     'Эта команда работает только в личных сообщениях бота': (
         '📑 Эта команда работает только в личных сообщениях бота.'
     ),
+
     'Ответьте на сообщение с заявкой или укажите ID заявки': (
         '📑 Ответьте на сообщение с заявкой или укажите ID заявки.'
     ),
+
     'Не удалось обработать заявку': '📑 Не удалось обработать заявку.',
+
     'Вы не состоите ни в одной Корпорации. Команда вступления "Био вступить + название…': (
         '📑 Вы не состоите ни в одной Корпорации.\nКоманда вступления "<code>Био вступить</code> + название Корпорации"'
     ),
+
     'Как бы вам и мне не хотелось, но бот не может участвовать в игре. Бот не может…': (
         '📑 Как бы вам и мне не хотелось, но бот не может участвовать в игре. Бот не может состоять в корпорации.'
     ),
+
     'Просматривать активные заявки могут только владелец и заместители Корпорации': (
         '📑 Просматривать активные заявки могут только владелец и заместители Корпорации.'
     ),
+
     # Таймеры и модерация
     'Укажите пользователя': '📑 Укажите пользователя',
+
     'У меня нет такой власти(': '📑 У меня нет такой власти(',
+
     'Не удалось заблокировать пользователя в боте': '📑 Не удалось заблокировать пользователя в боте.',
+
     'Этот пользователь не заблокирован в боте': '📑 Этот пользователь не заблокирован в боте.',
+
     'Не удалось восстановить Лабораторию': '📑 Не удалось восстановить Лабораторию.',
+
     'Укажите номер таймера из списка': '📑 Укажите номер таймера из списка.',
+
     'Таймер с таким номером не найден': '📑 Таймер с таким номером не найден.',
+
     'На второй строке укажите команду для выполнения': (
         '📑 На второй строке укажите команду для выполнения.'
     ),
+
     'Эта команда доступна только администраторам этого чата': (
         '📑 Эта команда доступна только администраторам этого чата.'
     ),
+
     'Укажите корректное положительное количество сообщений': (
         '📑 Укажите корректное положительное количество сообщений.'
     ),
+
     'Не удалось определить одну цель удаления': '📑 Не удалось определить одну цель удаления.',
+
     'Боту нужны права на удаление сообщений в этом чате': (
         '📑 Боту нужны права на удаление сообщений в этом чате.'
     ),
+
     'Настройки АСУ доступны в групповых чатах': '📑 Настройки АСУ доступны в групповых чатах.',
+
     'Минимальный период авто-удаления — 30 секунд': '📑 Минимальный период авто-удаления — 30 секунд.',
+
     'Максимальный срок авто-удаления — один год': '📑 Максимальный срок авто-удаления — один год.',
+
     'Настройка доступна администраторам этого чата': '📑 Настройка доступна администраторам этого чата.',
+
     'Укажите период таймера': '📑 Укажите период таймера.',
+
     'Неверный формат периода таймера': '📑 Неверный формат периода таймера.',
+
     'Период таймера должен быть больше нуля': '📑 Период таймера должен быть больше нуля.',
+
     'Максимальный срок таймера — один год': '📑 Максимальный срок таймера — один год.',
+
     'Значение периода должно быть больше нуля': '📑 Значение периода должно быть больше нуля.',
+
     'Нельзя установить таймер задним числом': '📑 Нельзя установить таймер задним числом.',
+
     'Часовой пояс недоступен': '⚠️ Часовой пояс недоступен.',
+
     'Я не могу установить такое время из-за особенностей местного часового пояса. Укажите…': (
         '📑 Я не могу установить такое время из-за особенностей местного часового пояса. Укажите другое время.'
     ),
+
     'Неверный формат команды. Я вас не понимаю': '📑 Неверный формат команды. Я вас не понимаю.',
+
     'Команда для таймера не распознана': '📑 Команда для таймера не распознана.',
+
     'Эта команда не может быть выполнена таймером': '📑 Эта команда не может быть выполнена таймером.',
+
     'Достигнут лимит обычных таймеров: …': '📑 Достигнут лимит обычных таймеров: {0}.',
+
     'Достигнут лимит циклических таймеров: …': '📑 Достигнут лимит циклических таймеров: {0}.',
+
     # Поддержка, каналы и промокоды
     'Автосэйв уже выключен': '📑 Автосэйв уже выключен.',
+
     'Используйте формат: /its [ссылка/id123.../@username] [бот|юзер]': (
         '📑 Используйте формат: /its [ссылка/id123.../@username] [<code>бот</code>|<code>юзер</code>]'
     ),
+
     'Эта команда доступна только разработчику и старшим агентам': (
         '📑 Эта команда доступна только разработчику и старшим агентам.'
     ),
+
     'Укажите корректный положительный user_id. …': '📑 Укажите корректный положительный user_id.\n{0}',
+
     'Пользователь … уже зарегистрирован в базе бота': (
         '📑 Пользователь {0} уже зарегистрирован в базе бота.'
     ),
+
     'Пользователь id… уже находится в базе блокировок бота': (
         '📑 Пользователь <code>id{0}</code> уже находится в базе блокировок бота.'
     ),
+
     'Некорректный @username или Telegram-ссылка. …': '📑 Некорректный @username или Telegram-ссылка.\n{0}',
+
     'Имя и фамилия указываются только парой. …': '📑 Имя и фамилия указываются только парой.\n{0}',
+
     'Имя и фамилия не могут быть длиннее 64 символов': (
         '📑 Имя и фамилия не могут быть длиннее 64 символов.'
     ),
+
     'Zalgo отключён: Изменение имени отменено': '📑 Zalgo отключён: Изменение имени отменено.',
+
     'Этот @username уже привязан к другому пользователю в базе бота': (
         '📑 Этот @username уже привязан к другому пользователю в базе бота.'
     ),
+
     'Этот @username заблокирован': '📑 Этот @username заблокирован.',
+
     'Эта команда доступна только агентам техподдержки': (
         '📑 Эта команда доступна только агентам техподдержки.'
     ),
+
     'Используйте формат: /delete [ссылка/uid/@username] или reply на пользователя/бота': (
         '📑 Используйте формат: /delete [ссылка/uid/@username] или reply на пользователя/бота.'
     ),
+
     'Нельзя удалить из базы данных самого себя': '📑 Нельзя удалить из базы данных самого себя.',
+
     'Нельзя удалить из базы данных текущего разработчика бота': (
         '📑 Нельзя удалить из базы данных текущего разработчика бота.'
     ),
+
     'Сначала снимите с этой цели статус старшего агента': (
         '📑 Сначала снимите с этой цели статус старшего агента.'
     ),
+
     'Сначала снимите с этой цели статус агента техподдержки': (
         '📑 Сначала снимите с этой цели статус агента техподдержки.'
     ),
+
     'Не удалось удалить информацию о пользователе из базы данных': (
         '📑 Не удалось удалить информацию о пользователе из базы данных.'
     ),
+
     'Рекламный запрос уже закрыт или доступ к нему утрачен': (
         '📑 Рекламный запрос уже закрыт или доступ к нему утрачен.'
     ),
+
     'Эта команда доступна только разработчику': '📑 Эта команда доступна только разработчику.',
+
     'Эта команда не принимает цель или другие аргументы': (
         '📑 Эта команда не принимает цель или другие аргументы.'
     ),
+
     'Назначать и снимать менеджеров могут старшие агенты и разработчик': (
         '📑 Назначать и снимать менеджеров могут старшие агенты и разработчик.'
     ),
+
     'Укажите пользователя или ответьте на его сообщение': (
         '📑 Укажите пользователя или ответьте на его сообщение.'
     ),
+
     'Разработчик управляет своей ролью в ЛС через /my_meneger и /my_meneger_remove': (
         '📑 Разработчик управляет своей ролью в ЛС через /my_meneger и /my_meneger_remove.'
     ),
+
     'Канал изменился. Повторите назначение': '📑 Канал изменился. Повторите назначение.',
+
     'Эта команда доступна только технической поддержке и менеджерам': (
         '📑 Эта команда доступна только технической поддержке и менеджерам.'
     ),
+
     'Недостаточно прав для создания промокода': '📑 Недостаточно прав для создания промокода.',
+
     'Эта команда доступна только менеджерам канала': '📑 Эта команда доступна только менеджерам канала.',
+
     'Канал для публикаций не выбран или больше недоступен. Используйте /post_chanals': (
         '📑 Канал для публикаций не выбран или больше недоступен. Используйте /post_chanals.'
     ),
+
     'Эта команда доступна только менеджерам выбранного канала': (
         '📑 Эта команда доступна только менеджерам выбранного канала.'
     ),
+
     'Канал для публикаций не выбран или недоступен. Попросите разработчика настроить…': (
         '📑 Канал для публикаций не выбран или недоступен.\nПопросите разработчика настроить канал командой /post_chanals.'
     ),
+
     'Вы больше не можете управлять этим черновиком. Рекомендую отменить подготовку': (
         '📑 Вы больше не можете управлять этим черновиком. Рекомендую отменить подготовку.'
     ),
+
     'Укажите одну ссылку на эмодзи-пак Telegram после команды': (
         '📑 Укажите одну ссылку на эмодзи-пак Telegram после команды.'
     ),
+
     'Не удалось открыть указанный эмодзи-пак': '📑 Не удалось открыть указанный эмодзи-пак.',
+
     'Эта команда доступна только технической поддержке': (
         '📑 Эта команда доступна только технической поддержке.'
     ),
+
     'Только разработчик бота может выдавать себе owner-права': (
         '📑 Только разработчик бота может выдавать себе owner-права.'
     ),
+
     'У вас уже есть owner-права': '📑 У вас уже есть owner-права.',
+
     'Только разработчик бота может снимать с себя owner-права': (
         '📑 Только разработчик бота может снимать с себя owner-права.'
     ),
+
     'У вас уже нет owner-прав': '📑 У вас уже нет owner-прав.',
+
     'Только разработчик бота может снимать owner-права': (
         '📑 Только разработчик бота может снимать owner-права.'
     ),
+
     'Укажите пользователя (2)': '📑 Укажите пользователя.',
+
     'Нельзя снять owner-права с текущего разработчика через /owner_remove. Используйте…': (
         '📑 Нельзя снять owner-права с текущего разработчика через /owner_remove. Используйте /my_owner_remove.'
     ),
+
     'Пользователь … не является старшим агентом техподдержки': (
         '📑 Пользователь {0} не является старшим агентом техподдержки.'
     ),
+
     'Только старший агент может назначать агентов техподдержки': (
         '📑 Только старший агент может назначать агентов техподдержки.'
     ),
+
     'Разработчика бота нельзя назначить агентом техподдержки': (
         '📑 Разработчика бота нельзя назначить агентом техподдержки.'
     ),
+
     'Старшему агенту не нужно выдавать права агента техподдержки отдельно': (
         '📑 Старшему агенту не нужно выдавать права агента техподдержки отдельно.'
     ),
+
     'Пользователь … уже является агентом техподдержки': (
         '📑 Пользователь {0} уже является агентом техподдержки.'
     ),
+
     'Только старший агент может снимать права агента техподдержки': (
         '📑 Только старший агент может снимать права агента техподдержки.'
     ),
+
     'Нельзя снять права агента с текущего разработчика бота': (
         '📑 Нельзя снять права агента с текущего разработчика бота.'
     ),
+
     'У старшего агента нет отдельной агентской роли для снятия': (
         '📑 У старшего агента нет отдельной агентской роли для снятия.'
     ),
+
     'Пользователь … не является агентом техподдержки': (
         '📑 Пользователь {0} не является агентом техподдержки.'
     ),
+
     'Эта команда доступна только агентам техподдержки (2)': (
         '📑 Эта команда доступна только агентам техподдержки'
     ),
+
     'Промокод с таким названием уже существует': '📑 Промокод с таким названием уже существует.',
+
     'Укажите название или номер из /promocode_all. Формат: … название или номер': (
         '📑 Укажите название или номер из /promocode_all. Формат: <code>{0} название или номер</code>.'
     ),
+
     'Промокод не найден': '📑 Промокод не найден.',
+
     'Список промокодов уже пуст': '📑 Список промокодов уже пуст.',
+
     'Промокод уже удалён или его срок истёк': '📑 Промокод уже удалён или его срок истёк.',
+
     'Кнопка доступна только автору с правами управления': (
         '📑 Кнопка доступна только автору с правами управления.'
     ),
+
     'Не удалось выполнить действие': '📑 Не удалось выполнить действие.',
+
     'Нужны действующие права менеджера': '📑 Нужны действующие права менеджера.',
+
     'Настройки бота доступны только разработчику': '⛔ Настройки бота доступны только разработчику.',
+
     'Укажите режим: вкл, выкл или auto': (
         '📑 Укажите режим: <code>вкл</code>, <code>выкл</code> или <code>auto</code>.'
     ),
+
     'Неизвестный параметр. Используйте /bs + {номер параметра}': (
         '📑 Неизвестный параметр. Используйте /bs + {номер параметра}.'
     ),
+
     'Настройки доступны разработчику в ЛС бота': '⚠️📑 Настройки доступны разработчику в ЛС бота.',
+
     'Это не ваша кнопка': '📑 Это не ваша кнопка.',
+
     'Перелистывать список может только вызвавший его пользователь': (
         '📑 Перелистывать список может только вызвавший его пользователь.'
     ),
+
     'Не удалось обновить список. Вызовите команду снова': (
         '📑 Не удалось обновить список. Вызовите команду снова.'
     ),
+
     'Список доступен менеджерам': '⚠️ Список доступен менеджерам.',
+
     'Список эмодзи пака устарел. Вызовите команду снова': (
         'Список эмодзи пака устарел. Вызовите команду снова.'
     ),
+
     'Только разработчик бота может назначать агентов': (
         '📑 Только разработчик бота может назначать агентов.'
     ),
+
     'Нельзя назначить текущего разработчика старшим агентом через /owner. Используйте…': (
         '📑 Нельзя назначить текущего разработчика старшим агентом через /owner. Используйте /my_owner.'
     ),
+
     'Пользователь … уже является старшим агентом': '📑 Пользователь {0} уже является старшим агентом.',
+
     # Лаборатория, игра и корпорации
     'Баланс скрыт пользователем': '🔒 Баланс скрыт пользователем.',
+
     'Этот пользователь ещё не создал свою лабораторию': (
         '📑 Этот пользователь ещё не создал свою лабораторию.'
     ),
+
     'Досье лаборатории скрыто пользователем': '🔒 Досье лаборатории скрыто пользователем.',
+
     'Вы не можете нажимать чужие кнопки!': 'Вы не можете нажимать чужие кнопки!',
+
     'Режим «чат» нельзя использовать в личных сообщениях бота': (
         '📑 Режим «чат» нельзя использовать в личных сообщениях бота.'
     ),
+
     'Этот раздел доступен только владельцу лаборатории': (
         '📑 Этот раздел доступен только владельцу лаборатории.'
     ),
+
     'Сохранённая лаборатория не найдена': '📑 Сохранённая лаборатория не найдена.',
+
     'У вас горячка, вызванная …. Придётся отлежаться, пока она не пройдёт Время…': (
         '🌡️ У вас горячка, вызванная {0}. Придётся отлежаться, пока она не пройдёт\nВремя выздоровления {1}\n\n💉 Для быстрого выздоровления используйте вакцину\nкоманда "<code>Био использовать вакцину</code>"'
     ),
+
     'У вас горячка, вызванная …. Придётся отлежаться, пока она не пройдёт Время… (2)': (
         '🌡️ У вас горячка, вызванная {0}. Придётся отлежаться, пока она не пройдёт\nВремя выздоровления {1}\n\n💉 Сейчас у вас нет ни одной вакцины. Для быстрого выздоровления вы можете купить вакцину: {2}, команда "<code>Био купить вакцину</code>"'
     ),
+
     'Закончились все патогены ⏱️ Новый через … (…)… 🧪 Ячеек для патогенов: … | +1 = … 👨\u200d🔬…': (
         '📝 Закончились все патогены\n⏱️ Новый через {0} ({1}){2}\n🧪 Ячеек для патогенов: {3} | +1 = {4}\n👨\u200d🔬 Квалификация учёных: {5} ур ({6})\n💬 Вы также можете заказать дополнительные ячейки с патогенами в лабораторию командой "<code>Био +патоген</code>" + количество необходимых ячеек'
     ),
+
     'Цель для заражения не найдена': '📑 Цель для заражения не найдена.',
+
     'Объект заражения не подвержен заражению. Вы не можете заразить бота': (
         '📑 Объект заражения не подвержен заражению. Вы не можете заразить бота.'
     ),
+
     'Вы не можете заразить самого себя': '🧪 Вы не можете заразить самого себя.',
+
     'Участники одной Корпорации не могут заражать друг друга': (
         '📑 Участники одной Корпорации не могут заражать друг друга.'
     ),
+
     'Объект ещё не создал свою лабораторию. 💬 Вы можете первый раз заразить его только в…': (
         '📝 Объект ещё не создал свою лабораторию.\n\n💬 Вы можете первый раз заразить его только в общей с вами беседе.\nЛибо пригласите его присоединиться к мини-игре «Био-атака», попросив его ввести команду "<code>Био лаб</code>"'
     ),
+
     'Недавно Вы уже подвергали заражению выбранный объект. ⏱️ Следующая возможность…': (
         '🩻 Недавно Вы уже подвергали заражению выбранный объект.\n⏱️ Следующая возможность появится через {0} ({1}){2}'
     ),
+
     'Бот пока не знает участников этого чата для команды "заразить чат." В связи с…': (
         '📑 Бот пока не знает участников этого чата для команды "<code>заразить чат</code>."\n\nВ связи с ограничениями Telegram Bot API.\n💬 Для большей эффективности в запоминании новых пользователей, рекомаендую использовать команду "<code>заразить</code>" в ответ на сообщение другого игрока.'
     ),
+
     'Подходящая цель в этом чате не найдена': '📑 Подходящая цель в этом чате не найдена.',
+
     'Цель для диверсии не найдена': '📑 Цель для диверсии не найдена.',
+
     'Как бы не сильна ваша вражда к ботам, вы не сможете навредить боту': (
         '📑 Как бы не сильна ваша вражда к ботам, вы не сможете навредить боту.'
     ),
+
     'Ты не туда воюешь': '📑 Ты не туда воюешь.',
+
     'Недавно Вы уже проводили диверсию против выбранного объекта. ⏱️ Следующая…': (
         '🥷 Недавно Вы уже проводили диверсию против выбранного объекта.\n⏱️ Следующая возможность появится через {0} ({1}){2}'
     ),
+
     'Возможность менять имя пользователя ограничена. Обратитесь к агенту техподдержки': (
         '⛔ Возможность менять имя пользователя ограничена. Обратитесь к агенту техподдержки.'
     ),
+
     'Ник превышает максимальные … символов': '📑 Ник превышает максимальные {0} символов.',
+
     'Найдены недопустимые символы. Повторите попытку': (
         '📑 Найдены недопустимые символы. Повторите попытку.'
     ),
+
     'Укажите новое имя лаборатории': '📑 Укажите новое имя лаборатории.',
+
     'Возможность менять имя лаборатории ограничена. Обратитесь к агенту техподдержки': (
         '⛔ Возможность менять имя лаборатории ограничена. Обратитесь к агенту техподдержки.'
     ),
+
     'Название вашей лаборатории превышает максимальные 40 символов': (
         '📑 Название вашей лаборатории превышает максимальные 40 символов.'
     ),
+
     'Zalgo отключён: Изменение имени лаборатории отменено': (
         '📑 Zalgo отключён: Изменение имени лаборатории отменено.'
     ),
+
     'Это имя лаборатории уже занято другим пользователем': (
         '📑 Это имя лаборатории уже занято другим пользователем.'
     ),
+
     'Укажите новое имя патогена': '📑 Укажите новое имя патогена.',
+
     'Возможность менять имя патогена ограничена. Обратитесь к агенту техподдержки': (
         '⛔ Возможность менять имя патогена ограничена. Обратитесь к агенту техподдержки.'
     ),
+
     'Название вашего патогена превышает максимальные 40 символов': (
         '📑 Название вашего патогена превышает максимальные 40 символов.'
     ),
+
     'Zalgo отключён: Изменение имени патогена отменено': (
         '📑 Zalgo отключён: Изменение имени патогена отменено.'
     ),
+
     'Это имя патогена уже занято другим пользователем': (
         '📑 Это имя патогена уже занято другим пользователем.'
     ),
+
     'Режим чат нельзя использовать в личных сообщениях бота': (
         '📑 Режим <code>чат</code> нельзя использовать в личных сообщениях бота.'
     ),
+
     'Досье Корпорации … недоступно для посторонних. Подайте заявку на вступление, команда…': (
         '🔒 Досье Корпорации {0} недоступно для посторонних.\nПодайте заявку на вступление, команда "<code>Био вступить {1}</code>"'
     ),
+
     'СИНТЕЗ НЕ ВЫПОЛНЕН! Ограничение раз в 4 часа. Следующая добыча через …': (
         '❌ СИНТЕЗ НЕ ВЫПОЛНЕН! Ограничение раз в 4 часа. Следующая добыча через {0}'
     ),
+
     # Дуэли, статистика и прочие команды
     'Укажите число мест и период. В группе доступно от 1 до 30 мест. Примеры:«Топ 3…': (
         '📑 Укажите число мест и период. В группе доступно от 1 до 30 мест.\nПримеры:«<code>Топ 3 день</code>»,«<code>Соотоп полнедели</code>»,«<code>Отоп 2 пол месяца</code>»,«<code>Топ вся</code>»,«<code>Топ 3 весь</code>».'
     ),
+
     'Не удалось прочитать часовой пояс': '⚠️ Не удалось прочитать часовой пояс.',
+
     'Перейдите в личные сообщения для продолжения настройки': (
         '📋 Перейдите в личные сообщения для продолжения настройки.'
     ),
+
     'Групповая клавиатура отключена в ваших настройках. Включите её в редакторе…': (
         '📑 Групповая клавиатура отключена в ваших настройках. Включите её в редакторе клавиатуры.'
     ),
+
     'Быстрая клавиатура отключена в этом чате': '⌨️ Быстрая клавиатура отключена в этом чате.',
+
     'Укажите числовое значение коэффициента k': '📑 Укажите числовое значение коэффициента k.',
+
     'Коэффициент k не может быть отрицательным': '📑 Коэффициент k не может быть отрицательным.',
+
     'Укажите числовое значение коэффициента β': '📑 Укажите числовое значение коэффициента β.',
+
     'Коэффициент β не может быть отрицательным': '📑 Коэффициент β не может быть отрицательным.',
+
     'Укажите целое число для базового шанса сбивания': (
         '📑 Укажите целое число для базового шанса сбивания.'
     ),
+
     'Шанс сбивания не может быть отрицательным': '📑 Шанс сбивания не может быть отрицательным.',
+
     'Укажите целое число для бонуса сбивания': '📑 Укажите целое число для бонуса сбивания.',
+
     'Бонус сбивания не может быть отрицательным': '📑 Бонус сбивания не может быть отрицательным.',
+
     'Укажите целое число для бонуса прицеливания': '📑 Укажите целое число для бонуса прицеливания.',
+
     'Бонус прицеливания не может быть отрицательным': (
         '📑 Бонус прицеливания не может быть отрицательным.'
     ),
+
     'Укажите целое число для базового шанса попадания': (
         '📑 Укажите целое число для базового шанса попадания.'
     ),
+
     'Шанс попадания не может быть отрицательным': '📑 Шанс попадания не может быть отрицательным.',
+
     'Укажите целое число количества раундов': '📑 Укажите целое число количества раундов.',
+
     'Количество раундов должно быть больше нуля': '📑 Количество раундов должно быть больше нуля.',
+
     'Эта кнопка предназначена владельцу баланса': '📑 Эта кнопка предназначена владельцу баланса.',
+
     'Эта кнопка предназначена другому пользователю': '📑 Эта кнопка предназначена другому пользователю.',
+
     'Нельзя скопировать собственную конфигурацию клавиатуры': (
         '📑 Нельзя скопировать собственную конфигурацию клавиатуры.'
     ),
+
     'Это сообщение адресовано другому пользователю': '📑 Это сообщение адресовано другому пользователю.',
+
     'Не удалось сделать ставку': '📑 Не удалось сделать ставку.',
+
     'В этом чате нет активного вызова на дуэль для вас': (
         '📑 В этом чате нет активного вызова на дуэль для вас.'
     ),
+
     'Не удалось обработать вызов на дуэль': '📑 Не удалось обработать вызов на дуэль.',
+
     'Не удалось отменить вызов на дуэль': '📑 Не удалось отменить вызов на дуэль.',
+
     'В этом чате у вас нет активной дуэли': '📑 В этом чате у вас нет активной дуэли.',
+
     'Не удалось отменить дуэль': '📑 Не удалось отменить дуэль.',
+
     'Не удалось выполнить действие дуэли': '📑 Не удалось выполнить действие дуэли.',
+
     'Не ищите своёй сменти раньше времени': '📑 Не ищите своёй сменти раньше времени.',
+
     'Как бы Вам не хотелось показать своё преимущество перед искуственным соперником, бот…': (
         '📑 Как бы Вам не хотелось показать своё преимущество перед искуственным соперником, бот не может участвовать в дуэли.'
     ),
+
     'Вы уже участвуете в дуэли или ожидаете ответа на свой вызов в этом чате': (
         '📑 Вы уже участвуете в дуэли или ожидаете ответа на свой вызов в этом чате.'
     ),
+
     'Этот пользователь уже участвует в другой дуэли в этом чате': (
         '📑 Этот пользователь уже участвует в другой дуэли в этом чате.'
     ),
+
     'У вас недостаточно био-материалов для дуэли со ставкой': (
         '📝 У вас недостаточно био-материалов для дуэли со ставкой.'
     ),
+
     'Не удалось отправить вызов на дуэль': '📑 Не удалось отправить вызов на дуэль.',
+
     'Дуэль не найдена': 'Дуэль не найдена.',
+
     'Вы не участвуете в этой дуэли!': 'Вы не участвуете в этой дуэли!',
+
     'Нажать эту кнопку может только проигравший игрок': (
         'Нажать эту кнопку может только проигравший игрок.'
     ),
+
     'У вас нет горячки. Нет необходимости использовать вакцину': (
         '📝 У вас нет горячки. Нет необходимости использовать вакцину.'
     ),
+
     'У цели нет горячки. Нет необходимости использовать вакцину': (
         '📝 У цели нет горячки. Нет необходимости использовать вакцину.'
     ),
+
     'Использовать вакцины на другого игрока можно только внутри вашей Корпорации': (
         '📑 Использовать вакцины на другого игрока можно только внутри вашей Корпорации.'
     ),
+
     'У вас нет горячки. Нет необходимости покупать вакцину': (
         '📝 У вас нет горячки. Нет необходимости покупать вакцину.'
     ),
+
     'У вас недостаточно средств': '📝 У вас недостаточно средств.',
 }
 
@@ -9679,7 +9984,7 @@ def _cleanup_invalid_personal_rp_premium_ids(user_id: int):
             commit=True
         )
 
-def rp_premium_emoji_html(emoji: str, premium_id: str) -> str:
+def rp_premium_emoji_html(emoji: str, premium_id: str, *, keep_rest: bool = False) -> str:
     emo = re.sub(r"\s+", " ", str(emoji or "").strip())
     pid = _normalize_custom_emoji_id(premium_id, verify_live=True)
 
@@ -9688,7 +9993,9 @@ def rp_premium_emoji_html(emoji: str, premium_id: str) -> str:
 
     if premium_emoji_enabled():
         fallback = _rp_pick_single_fallback_emoji(emo) or "🔹"
-        return f'<tg-emoji emoji-id="{h(pid)}">{h(fallback)}</tg-emoji>'
+        suffix = emo[len(fallback):] if keep_rest else ""
+        spacer = " " if suffix.startswith(" ") else ""
+        return f'<tg-emoji emoji-id="{h(pid)}">{h(fallback)}</tg-emoji>' + spacer + _rp_plain_emoji_html(suffix)
 
     return _rp_plain_emoji_html(emo)
 
@@ -9797,34 +10104,17 @@ def _rp_emit_action_text(
     target_tag: str,
     extra_tail: str = "",
     comment_text: str = "",
-    target_id: int = 0
+    selected_action_text: str | None = None,
 ) -> str:
-    emo = rp_premium_emoji_html(action["emoji"], action["premium_id"])
+    emo = rp_premium_emoji_html(
+        action["emoji"], action["premium_id"], keep_rest=action.get("source") == "personal",
+    )
     extra_tail = (extra_tail or "").strip()
     comment_text = (comment_text or "").strip()
 
-    if str(action.get("source") or "") == "personal":
-        target_gender = get_user_gender(int(target_id)) if int(target_id or 0) > 0 else ""
-        common = re.sub(r"\s+", " ", str(action.get("action_text_common") or "").strip())
-        female = re.sub(r"\s+", " ", str(action.get("action_text_female") or "").strip())
-        male = re.sub(r"\s+", " ", str(action.get("action_text_male") or "").strip())
-        legacy = re.sub(r"\s+", " ", str(action.get("action_text") or "").strip())
-
-        if common:
-            action_text = common
-        elif target_gender == "neutral":
-            action_text = action.get("action_text_neutral") or (
-                "{я} → {цель} · " + action["trigger"]
-            )
-        elif target_gender == "female" and female:
-            action_text = female
-        elif target_gender == "male" and male:
-            action_text = male
-        else:
-            action_text = male or female or legacy
-    else:
-        actor_gender = get_user_gender(int(actor_id))
-        action_text = _rp_action_text_for_output(action, actor_gender=actor_gender)
+    action_text = selected_action_text
+    if action_text is None:
+        action_text = _rp_action_text_for_output(action, actor_gender=get_user_gender(int(actor_id)))
 
     marker_mode = _mrp_marker_mode(action_text)
 
@@ -11710,6 +12000,8 @@ def _agents_panel_creator_section_lines(chat_type: str = "private") -> list[str]
     lines.append("⚙️BOT Settings")
     lines.append("/botsettings, /bs — настройки бота")
     lines.append("/botsettings + {переменная}, /bs + {переменная} — ручное переключение параметра бота")
+    lines.append("/q [количество] — сделать цитату ответом на сообщение")
+    lines.append("/qg название — собрать PNG из ID стикеров, указанных с новой строки")
     lines.append("")
     lines.extend(render_creator_post_config_section())
     lines.append("/post_agents — сообщение всем агентам техподдержки")
@@ -14062,7 +14354,7 @@ GENDER_TEXTS = {
     "infect_first_time_actor": {
         "male": "Объект ещё не подвергался заражению вашим патогеном, поэтому каждый день, пока он заражён, вы будете получать по {amount}",
         "female": "Объект ещё не подвергался заражению вашим патогеном, поэтому каждый день, пока она заражена, вы будете получать по {amount}",
-        "neutral": "Объект ещё не подвергалось заражению вашим патогеном, поэтому каждый день, пока оно заражено, вы будете получать по {amount}",
+        "neutral": "Объект ещё не подвергался заражению вашим патогеном, поэтому каждый день, пока оно заражено, вы будете получать по {amount}",
     },
     # словарь корпорации
     "corp_inviter_role_owner": {
@@ -16792,6 +17084,10 @@ def _activity_track_chat_member_update(update, *, is_bot_update: bool = False):
         pass
 
 def _activity_scan_update(update):
+    for item in (getattr(update, "message", None), getattr(update, "edited_message", None)):
+        if item is not None:
+            _quote_remember_dm(item)
+
     channel_post = getattr(update, "channel_post", None)
 
     if channel_post is not None:
@@ -16858,6 +17154,7 @@ def install_activity_tracking_hook():
                 callback = getattr(upd, "callback_query", None)
                 if callback and getattr(callback, "inline_message_id", None):
                     callback._biowar_received_at = received_at
+                    _queue_unknown_inline_infection(callback)
             for upd in (updates or []):
                 _activity_scan_update(upd)
         except Exception:
@@ -23441,6 +23738,27 @@ def parse_message_as_command(text: str, *, prefixed=False) -> Optional[Parsed]:
     first_line_raw, _, _body_raw = raw_multiline.partition("\n")
     first_line = first_line_raw.strip()
 
+    # Цитаты и числовые ID стикеров.
+    quote_match = re.fullmatch(r"/(qg?|stickerid)(?:@([A-Za-z0-9_]+))?(?:[ \t]+(.*))?",
+                               first_line, flags=re.IGNORECASE)
+    if quote_match:
+        name, mention, header = quote_match.groups()
+        if mention and mention.casefold() != str(BOT_USERNAME or "").lstrip("@").casefold():
+            return None
+        name = name.casefold()
+        if name != "qg" and _body_raw.strip():
+            return None
+        if name == "stickerid" and header:
+            return None
+        args = (header or "") + ("\n" + _body_raw if name == "qg" and _body_raw else "")
+        cmd = {"q": "quote_create", "qg": "quote_group", "stickerid": "sticker_id"}[name]
+        return Parsed(raw_multiline, True, "/", cmd, args.strip())
+    sticker_head = normalize(strip_bio_prefix(first_line)).casefold()
+    if not _body_raw.strip() and re.fullmatch(
+        r"(?:стик(?:ер)?а?\s+(?:айди|ид|id)|(?:айди|ид|id)\s+стик(?:ер)?а?)", sticker_head
+    ):
+        return Parsed(raw_multiline, False, None, "sticker_id", "")
+
     # Управление каталогом
     promo_catalog_match = re.fullmatch(
         r"/([+-])promo(?:@([A-Za-z0-9_]+))?(?:[ \t]+([^\n]+))?",
@@ -26396,8 +26714,8 @@ def _mrp_create_one_from_text(user_id: int, text: str) -> tuple[bool, str, str]:
         premium_id = premium_id_raw
 
     emoji_count = _rp_count_emoji_clusters(emoji)
-    if emoji_count > 4:
-        return False, "В личной рп команде можно указать не более 4 эмодзи.", trigger
+    if emoji_count > 5:
+        return False, "В личной рп команде можно указать не более 5 эмодзи.", trigger
 
     cnt_row = db_one("SELECT COUNT(*) AS c FROM personal_rp_actions WHERE user_id=?", (uid,))
     cnt = int(cnt_row["c"] or 0) if cnt_row else 0
@@ -26409,33 +26727,26 @@ def _mrp_create_one_from_text(user_id: int, text: str) -> tuple[bool, str, str]:
 
     db_exec(
         "INSERT INTO personal_rp_actions(user_id, trigger, trigger_key, emoji, premium_id, action_text, target_mode, uses_count, created_at) "
-        "VALUES (?,?,?,?,?,?, '', 0, ?)",
-        (uid, trigger, trigger_key, emoji, premium_id, action_text, int(now_ts())),
+        "VALUES (?,?,?,?,?,?,?,0,?)",
+        (uid, trigger, trigger_key, emoji, premium_id, action_text, parsed_payload["target_mode"], int(now_ts())),
         commit=True
     )
 
     return True, "", trigger
 
 def _mrp_add_blocks_from_message(text: str) -> list[str]:
-    raw = str(text or "").strip()
-    if not raw:
-        return []
-
     blocks = []
-
-    for line in raw.splitlines():
-        s = str(line or "").strip()
-        if not s:
-            continue
-
-        probe = strip_bio_prefix(s).strip()
-
-        if probe.startswith("/") or probe.startswith("."):
-            probe = probe[1:].strip()
-
-        if probe.startswith("+") and normalize(probe[1:].lstrip()).casefold().startswith("мрп"):
-            blocks.append(s)
-
+    current = []
+    for line in (text or "").splitlines():
+        probe = strip_bio_prefix(line.strip().lstrip("/.").strip())
+        if re.match(r"^\+\s*мрп(?:\s|$)", probe, flags=re.IGNORECASE):
+            if current:
+                blocks.append("\n".join(current).strip())
+            current = [line]
+        elif current:
+            current.append(line)
+    if current:
+        blocks.append("\n".join(current).strip())
     return blocks
 
 def _mrp_is_multi_add_message(text: str) -> bool:
@@ -26616,7 +26927,10 @@ def try_handle_rp_action_message(message) -> bool:
         )
         return True
     
-    marker_mode = _mrp_marker_mode(str(action.get("action_text") or ""))
+    selected_action_text = None
+    if action.get("source") == "personal":
+        selected_action_text = _rp_action_text_for_output(action, actor_gender=get_user_gender(actor_id))
+    marker_mode = _mrp_marker_mode(selected_action_text if selected_action_text is not None else action.get("action_text"))
 
     target_id = None
     target_user_obj = None
@@ -26676,7 +26990,7 @@ def try_handle_rp_action_message(message) -> bool:
         target_tag,
         extra_tail=extra_tail,
         comment_text=comment_text,
-        target_id=int(target_id or 0)
+        selected_action_text=selected_action_text,
     )
 
     target_is_bot = False
@@ -29306,6 +29620,7 @@ def _is_text_command_message_for_autodelete(message) -> bool:
 
 def remember_bot_message_for_autodelete(msg):
     try:
+        _quote_remember_dm(msg)
         chat = getattr(msg, "chat", None)
         if getattr(chat, "type", None) in ("private", "group", "supergroup"):
             _schedule_autodelete_message(chat.id, msg.message_id, "bot")
@@ -29466,6 +29781,7 @@ _ASU_SINGLE = {}
 _ASU_JOBS = queue.SimpleQueue()
 
 _ANTISPAM_WINDOW_SECONDS = 10
+_ASS_NOISE_WINDOW_SECONDS = 19
 _ANTISPAM_REPEAT_MIN = 3
 _ANTISPAM_MAX_GAP = 3
 _ASS_GENERATION = {}
@@ -29634,8 +29950,9 @@ class _AntispamSender:
     last_message_id: int = 0
     position: int = 0
     received_at: float = 0.0
+    noise_at: Optional[float] = None
 
-def _ass_emoji_only(text: str, entities) -> bool:
+def _ass_noise_only(text: str, entities) -> bool:
     custom_ranges = sorted(
         (_post_entity_range_py(text, entity) for entity in entities
          if getattr(entity, "type", "") == "custom_emoji"),
@@ -29647,17 +29964,9 @@ def _ass_emoji_only(text: str, entities) -> bool:
     text = re.sub(r"[0-9#*]\ufe0f?\u20e3", "🙂", text)
     text = re.sub(r"[©®™]\ufe0f", "🙂", text)
 
-    has_emoji = False
-    for char in text:
-        value = ord(char)
-        if char.isspace() or value in (0x200D, 0xFE0E, 0xFE0F) or 0xE0020 <= value <= 0xE007F:
-            continue
-        if not (_is_emoji_char(char) or 0x1F170 <= value <= 0x1F251
-                or 0x23E9 <= value <= 0x23FA
-                or char in "‼⁉ℹ↔↕↖↗↘↙↩↪⌚⌛⌨⏏Ⓜ▪▫▶◀◻◼◽◾⤴⤵⬅⬆⬇⬛⬜⭐⭕〰〽㊗㊙🀄🃏"):
-            return False
-        has_emoji = True
-    return has_emoji
+    # Цифры и буквы — обычный текст, кроме известных пустых знаков и эмодзи.
+    return all(not char.isalnum() or char in _BLANK_LIKE_CHARS
+               or char in "\uffa0ℹⓂ㊗㊙" for char in text)
 
 def _ass_message_kind(message) -> tuple[str, bytes]:
     if getattr(message, "media_group_id", None):
@@ -29670,10 +29979,10 @@ def _ass_message_kind(message) -> tuple[str, bytes]:
         return "media", b""
 
     text = getattr(message, "text", None)
-    if not text or not text.strip():
+    if text is None:
         return "other", b""
-    if _ass_emoji_only(text, getattr(message, "entities", None) or ()):
-        return "emoji", b""
+    if _ass_noise_only(text, getattr(message, "entities", None) or ()):
+        return "noise", b""
     return "text", hashlib.blake2s(text.encode("utf-8"), digest_size=16).digest()
 
 def _antispam_advance(run: Optional[_AntispamRun], event_ts: float, position: int,
@@ -29697,8 +30006,8 @@ def _antispam_advance(run: Optional[_AntispamRun], event_ts: float, position: in
     run.pending = run.pending[-(_ANTISPAM_REPEAT_MIN - 1):]
     return run, to_delete
 
-def _ass_collect_messages(message, key: tuple[int, int], event_ts: float, now: float) -> tuple[int, ...]:
-    kind, text_key = _ass_message_kind(message)
+def _ass_collect_messages(message_id: int, key: tuple[int, int], event_ts: float, now: float,
+                          kind: str, text_key: bytes) -> tuple[int, ...]:
     sender = _ASS_RECENT.get(key)
     if sender is None:
         if kind in ("album", "other"):
@@ -29706,7 +30015,6 @@ def _ass_collect_messages(message, key: tuple[int, int], event_ts: float, now: f
         sender = _AntispamSender({})
         _ASS_RECENT[key] = sender
 
-    message_id = int(message.message_id)
     if message_id <= sender.last_message_id:
         return ()
     sender.last_message_id = message_id
@@ -29728,7 +30036,13 @@ def _ass_collect_messages(message, key: tuple[int, int], event_ts: float, now: f
         run, to_delete = _antispam_advance(sender.runs.get(text_key), event_ts, sender.position,
                                       message_id, _ANTISPAM_MAX_GAP, keep_first=True)
         sender.runs[text_key] = run
-    if kind in ("sticker", "emoji", "media"):
+    if kind == "noise":
+        previous = sender.noise_at
+        sender.noise_at = event_ts if previous is None else max(event_ts, previous)
+        if previous is not None and event_ts - previous <= _ASS_NOISE_WINDOW_SECONDS:
+            to_delete = (message_id,)
+
+    if kind in ("sticker", "media"):
         run = sender.continuous_run if sender.continuous_kind == kind else None
         sender.continuous_kind = kind
         sender.continuous_run, to_delete = _antispam_advance(run, event_ts, sender.position, message_id, 0, keep_first=True)
@@ -29792,11 +30106,13 @@ def _antispam_watch_message(message):
                 _asu_watch_repeated(key, chat, author, mid, repeated_targets, now)
                 _asu_watch_single(key, chat, author, mid, single_target, event_ts, now)
         if _ass_enabled(cid):
-            message_ids = _ass_collect_messages(message, key, event_ts, now)
+            kind, text_key = _ass_message_kind(message)
+            message_ids = _ass_collect_messages(mid, key, event_ts, now, kind, text_key)
             if message_ids:
+                window = _ASS_NOISE_WINDOW_SECONDS if kind == "noise" else _ANTISPAM_WINDOW_SECONDS
                 job = {
                     "chat_id": cid, "chat_type": chat.type, "kind": "ass", "author": author,
-                    "deadline": now + _ANTISPAM_WINDOW_SECONDS,
+                    "deadline": now + window,
                     "generation": _ASS_GENERATION.get(cid, 0),
                 }
                 _ASU_JOBS.put((job, message_ids))
@@ -29956,7 +30272,9 @@ def _antispam_expire_series(now: float):
     with _ASU_LOCK:
         for registry in (_ASU_SINGLE, _ASS_RECENT):
             for key, sender in list(registry.items()):
-                if now - sender.received_at > _ANTISPAM_WINDOW_SECONDS:
+                window = (_ASS_NOISE_WINDOW_SECONDS if registry is _ASS_RECENT and sender.noise_at is not None
+                          else _ANTISPAM_WINDOW_SECONDS)
+                if now - sender.received_at > window:
                     registry.pop(key, None)
         for key, series in list(_ASU_ACTIVE.items()):
             if now >= series["deadline"]:
@@ -30295,7 +30613,7 @@ def _timer_validate_body_command(cmd_text: str, user_id: int = 0) -> tuple[bool,
         "timer_add_rel", "timer_add_abs", "timer_add_cycle",
         "timer_delete", "timer_clear_all", "timer_list",
         "command_hints_on", "command_hints_off",
-        "chat_delete_messages",
+        "chat_delete_messages", "sticker_id", "quote_create", "quote_group",
         "owner", "owner_remove", "my_owner", "my_owner_remove",
         "agent", "agent_remove", "agents_panel",
         "meneger", "meneger_remove", "my_meneger", "my_meneger_remove",
@@ -30564,6 +30882,9 @@ def _execute_timer_command_text(user_id: int, chat_id: int, command_text: str):
             if _is_chat_not_found_error(e):
                 raise RuntimeError("__TIMER_DEAD_CHAT__")
             raise
+        return
+
+    if parsed.cmd in ("sticker_id", "quote_create", "quote_group"):
         return
 
     if int(chat_id) != int(user_id) and _skip_group_corp_request_command(parsed.cmd, user_id):
@@ -34932,6 +35253,9 @@ def _resume_balance_chain(cq, uid: int, *, force_attempt: bool = False):
             return False
 
         chat_id = int(getattr(getattr(fake_msg, "chat", None), "id", 0) or 0)
+        if chat_id > 0 and fake_msg.chat.type == "private":
+            _duel_start_addressed_message(fake_msg, target_id, stake_amount, comment_text)
+            return True
 
         if _duel_user_has_active_duel_in_chat(int(chat_id), int(uid)) or _duel_user_has_outgoing_pending_invite_in_chat(int(chat_id), int(uid)):
             _balance_chain_emit(fake_msg, "📑 Вы уже участвуете в дуэли или ожидаете ответа на свой вызов в этом чате.", reply_markup=None, edit_ctx=edit_ctx)
@@ -36522,7 +36846,30 @@ def _run_inline_infection(cq, message, parsed, edit_ctx: dict, *, inline_address
         if edit_ctx.pop("on_done", None) is not None:
             finish_edit()
 
-@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(f"{INFUI_TAG}:"))
+_UNKNOWN_INLINE_INFECTION_WORKERS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="inline-infect-address")
+_UNKNOWN_INLINE_INFECTION_SLOTS = threading.BoundedSemaphore(16)
+
+def _queue_unknown_inline_infection(cq):
+    if getattr(cq, "message", None) is not None or not (getattr(cq, "data", "") or "").startswith(f"{INFUI_TAG}:N:"):
+        return
+    if not _UNKNOWN_INLINE_INFECTION_SLOTS.acquire(blocking=False):
+        return  
+    cq._biowar_fast_infection = True
+
+    def run():
+        try:
+            cb_infect_retry(cq)
+        finally:
+            _UNKNOWN_INLINE_INFECTION_SLOTS.release()
+
+    try:
+        _UNKNOWN_INLINE_INFECTION_WORKERS.submit(run)
+    except RuntimeError:
+        cq._biowar_fast_infection = False
+        _UNKNOWN_INLINE_INFECTION_SLOTS.release()
+
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(f"{INFUI_TAG}:")
+                            and not getattr(cq, "_biowar_fast_infection", False))
 def cb_infect_retry(cq):
     inline_answered = False
     try:
@@ -39693,7 +40040,6 @@ def cb_rp_accept(cq):
             target_tag,
             extra_tail=extra_tail,
             comment_text=comment_text,
-            target_id=int(cq.from_user.id)
         )
 
         if not _finish_rp_offer(
@@ -40080,10 +40426,12 @@ def kb_duel_rematch(duel_row) -> Optional[InlineKeyboardMarkup]:
     duel_id = int(duel_row["duel_id"])
     allowed_id = int(duel_row["loser_id"] or 0) if status == "finished" else 0
 
-    kb = InlineKeyboardMarkup()
-    kb.row(
-        _ikb("⚔️ Реванш", callback_data=_duel_rematch_cb(int(duel_id), int(allowed_id)), style="primary")
+    callback_data = (
+        _duel_action_cb(CB_DUEL_REMATCH, duel_id, allowed_id, duel_row=duel_row)
+        if int(duel_row["chat_id"] or 0) > 0 else _duel_rematch_cb(duel_id, allowed_id)
     )
+    kb = InlineKeyboardMarkup()
+    kb.row(_ikb("⚔️ Реванш", callback_data=callback_data, style="primary"))
     return kb
 
 def _duel_comment_line(comment_text: str) -> str:
@@ -40283,11 +40631,111 @@ def _duel_invite_autodelete_hold_enabled(chat_id: int) -> bool:
     ttl = int(get_chat_auto_delete_ttl(int(chat_id)) or 0)
     return ttl > 0 and ttl <= int(DUEL_INVITE_TIMEOUT_SEC)
 
+# ЛИЧНЫЕ КАРТОЧКИ ДУЭЛИ
+def _duel_dm_views(kind: str, ref_id: int):
+    return db_all(
+        "SELECT user_id, message_id FROM duel_dm_views "
+        "WHERE kind=? AND ref_id=? ORDER BY user_id",
+        (kind, int(ref_id)),
+    ) or []
+
+def _duel_dm_edit_view(user_id: int, message_id: int, text: str, reply_markup=None):
+    # Этот метод только ставит правку в очередь, без запроса к Telegram.
+    EDIT_LIMITER.edit_text(
+        text=text,
+        chat_id=int(user_id),
+        msg_id=int(message_id),
+        parse_mode="HTML",
+        reply_markup=reply_markup,
+        disable_web_page_preview=True,
+    )
+
+def _duel_dm_edit(kind: str, ref_id: int, text: str, reply_markup=None):
+    for view in _duel_dm_views(kind, ref_id):
+        _duel_dm_edit_view(view["user_id"], view["message_id"], text, reply_markup)
+
+def _duel_dm_hold(kind: str, ref_id: int, hold: bool):
+    for view in _duel_dm_views(kind, ref_id):
+        user_id, message_id = int(view["user_id"]), int(view["message_id"])
+        if hold:
+            db_exec(
+                "DELETE FROM bot_sent_messages WHERE chat_id=? AND message_id=?",
+                (user_id, message_id), commit=True,
+            )
+        else:
+            _schedule_autodelete_message(user_id, message_id, "bot")
+
+def _duel_deliver_dm_invite(invite_row) -> tuple[bool, str]:
+    invite_id = int(invite_row["invite_id"])
+    caller = int(invite_row["challenger_id"])
+    target = int(invite_row["target_id"])
+    if int(invite_row["chat_id"]) <= 0 or caller <= 0 or target <= 0 or caller == target:
+        return False, "invalid_recipients"
+
+    amount = int(invite_row["stake_amount"] or 0)
+    comment = str(invite_row["comment_text"] or "").strip()
+    target_text = _duel_invite_text(0, caller, target, amount, comment)
+    with chat_name_context(0):
+        target_tag = public_user_tag(target)
+    caller_lines = [f"⚔️ Ваш вызов на дуэль для <b>{target_tag}</b>."]
+    if amount > 0:
+        caller_lines.append(f"Ставка: 💊 {_duel_stake_text(amount)}")
+    comment_line = _duel_comment_line(comment)
+    if comment_line:
+        caller_lines.append(comment_line)
+    caller_lines.extend(("", "Ожидайте ответа соперника."))
+    caller_text = "\n".join(caller_lines)
+
+    caller_keyboard = InlineKeyboardMarkup()
+    caller_keyboard.row(_ikb(
+        "✖️ Отменить дуэль",
+        callback_data=_duel_inv_cancel_cb(invite_id, caller),
+        style="danger",
+    ))
+    target_keyboard = kb_duel_invite(invite_id, target, caller, allow_cancel=False)
+
+    messages = []
+    for user_id, text, keyboard in (
+        (caller, caller_text, caller_keyboard),
+        (target, target_text, target_keyboard),
+    ):
+        sent = bot.send_message(
+            user_id, text, parse_mode="HTML", disable_web_page_preview=True,
+        )
+        delivered_chat_id = int(getattr(getattr(sent, "chat", None), "id", 0) or 0)
+        message_id = int(getattr(sent, "message_id", 0) or 0)
+        if delivered_chat_id != user_id or message_id <= 0:
+            return False, "delivery_failed"
+
+        with DB_LOCK:
+            db_exec(
+                "INSERT INTO duel_dm_views(kind, ref_id, user_id, message_id) "
+                "VALUES ('invite', ?, ?, ?) "
+                "ON CONFLICT(kind, ref_id, user_id) DO UPDATE SET message_id=excluded.message_id",
+                (invite_id, user_id, message_id), commit=True,
+            )
+            db_exec(
+                "DELETE FROM bot_sent_messages WHERE chat_id=? AND message_id=?",
+                (user_id, message_id), commit=True,
+            )
+        messages.append((user_id, message_id, text, keyboard))
+
+    with DB_LOCK:
+        if not _duel_activate_sent_invite(invite_id):
+            return False, "invite_inactive"
+        # Публикуем обе клавиатуры в порядке состояний сразу после активации.
+        for user_id, message_id, text, keyboard in messages:
+            _duel_dm_edit_view(user_id, message_id, text, keyboard)
+    return True, ""
+
 def _duel_forget_invite_message_autodelete(invite_row):
     try:
         if not invite_row:
             return
 
+        if int(invite_row["chat_id"] or 0) > 0:
+            _duel_dm_hold("invite", int(invite_row["invite_id"]), True)
+            return
         chat_id = int(invite_row["msg_chat_id"] or 0)
         msg_id = int(invite_row["msg_id"] or 0)
         if chat_id <= 0 or msg_id <= 0:
@@ -40306,6 +40754,9 @@ def _duel_schedule_invite_message_autodelete(invite_row):
         if not invite_row:
             return
 
+        if int(invite_row["chat_id"] or 0) > 0:
+            _duel_dm_hold("invite", int(invite_row["invite_id"]), False)
+            return
         chat_id = int(invite_row["msg_chat_id"] or 0)
         msg_id = int(invite_row["msg_id"] or 0)
         if chat_id <= 0 or msg_id <= 0:
@@ -40414,30 +40865,40 @@ def _duel_take_materials(user_id: int, amount: int) -> bool:
     )
     return True
 
+# ЛИЧНЫЕ ДУЭЛИ: положительный chat_id обозначает личный поединок.
+_DUEL_DM_STATE_LOCK = threading.RLock()
+
+def _duel_scope_filter(chat_id: int) -> tuple[str, int]:
+    cid = int(chat_id)
+    return ("chat_id>?", 0) if cid > 0 else ("chat_id=?", cid)
+
 def _duel_user_has_active_duel_in_chat(chat_id: int, user_id: int) -> bool:
+    scope, scope_id = _duel_scope_filter(chat_id)
     row = db_one(
         "SELECT 1 FROM duels "
-        "WHERE chat_id=? AND status='active' AND (challenger_id=? OR target_id=?) "
+        f"WHERE {scope} AND status='active' AND (challenger_id=? OR target_id=?) "
         "LIMIT 1",
-        (int(chat_id), int(user_id), int(user_id))
+        (scope_id, int(user_id), int(user_id))
     )
     return row is not None
 
 def _duel_user_has_outgoing_pending_invite_in_chat(chat_id: int, user_id: int) -> bool:
+    scope, scope_id = _duel_scope_filter(chat_id)
     row = db_one(
         "SELECT 1 FROM duel_invites "
-        "WHERE chat_id=? AND status='pending' AND challenger_id=? "
+        f"WHERE {scope} AND status IN ('sending','pending') AND challenger_id=? "
         "LIMIT 1",
-        (int(chat_id), int(user_id))
+        (scope_id, int(user_id))
     )
     return row is not None
 
 def _duel_user_has_any_pending_invite_in_chat(chat_id: int, user_id: int) -> bool:
+    scope, scope_id = _duel_scope_filter(chat_id)
     row = db_one(
         "SELECT 1 FROM duel_invites "
-        "WHERE chat_id=? AND status='pending' AND (challenger_id=? OR target_id=?) "
+        f"WHERE {scope} AND status='pending' AND (challenger_id=? OR target_id=?) "
         "LIMIT 1",
-        (int(chat_id), int(user_id), int(user_id))
+        (scope_id, int(user_id), int(user_id))
     )
     return row is not None
 
@@ -40473,12 +40934,13 @@ def _duel_pick_random_target(chat_id: int, actor_id: int) -> int:
     return int(random.choice(pool))
 
 def _duel_latest_pending_invite_for_target(chat_id: int, target_id: int):
+    scope, scope_id = _duel_scope_filter(chat_id)
     return db_one(
         "SELECT invite_id, chat_id, challenger_id, target_id, stake_amount, created_at, expires_at, status, comment_text, msg_chat_id, msg_id, msg_inline_id, target_username "
         "FROM duel_invites "
-        "WHERE chat_id=? AND target_id=? AND status='pending' "
+        f"WHERE {scope} AND target_id=? AND status='pending' "
         "ORDER BY invite_id DESC LIMIT 1",
-        (int(chat_id), int(target_id))
+        (scope_id, int(target_id))
     )
 
 def _duel_invite_by_id(invite_id: int):
@@ -40489,12 +40951,13 @@ def _duel_invite_by_id(invite_id: int):
     )
 
 def _duel_latest_outgoing_pending_invite(chat_id: int, challenger_id: int):
+    scope, scope_id = _duel_scope_filter(chat_id)
     return db_one(
         "SELECT invite_id, chat_id, challenger_id, target_id, stake_amount, created_at, expires_at, status, comment_text, msg_chat_id, msg_id, msg_inline_id, target_username "
         "FROM duel_invites "
-        "WHERE chat_id=? AND challenger_id=? AND status='pending' "
+        f"WHERE {scope} AND challenger_id=? AND status='pending' "
         "ORDER BY invite_id DESC LIMIT 1",
-        (int(chat_id), int(challenger_id))
+        (scope_id, int(challenger_id))
     )
 
 def _duel_invite_cancelled_text(chat_id: int, challenger_id: int, target_id: int, stake_amount: int = 0) -> str:
@@ -40541,7 +41004,7 @@ def _duel_cancel_pending_invite(invite_row, actor_id: int, *, via_message=None, 
         int(invite_row["stake_amount"] or 0)
     )
 
-    if edit_existing:
+    if edit_existing or int(invite_row["chat_id"] or 0) > 0:
         _duel_edit_invite_message(invite_row, txt, reply_markup=None)
     else:
         try:
@@ -40613,6 +41076,9 @@ def _duel_start_rematch_from_finished(duel_row, actor_id: int) -> tuple[bool, st
         if int(actor_id) not in allowed:
             return False, "📑 При ничьей реванш может начать только один из участников дуэли."
 
+    if chat_id > 0 and len(_duel_dm_views("duel", int(duel_row["duel_id"]))) != 2:
+        return False, "📑 Эта карточка дуэли уже неактивна."
+
     if not is_lab_active(int(challenger_id)) or not is_lab_active(int(target_id)):
         return False, "📑 Один из участников ещё не создал лабораторию."
 
@@ -40664,6 +41130,13 @@ def _duel_start_rematch_from_finished(duel_row, actor_id: int) -> tuple[bool, st
                 )
             )
             new_duel_id = int(c.lastrowid)
+            if chat_id > 0:
+                c.execute(
+                    "UPDATE duel_dm_views SET ref_id=? WHERE kind='duel' AND ref_id=?",
+                    (new_duel_id, int(duel_row["duel_id"])),
+                )
+                if c.rowcount != 2:
+                    raise RuntimeError("Duel rematch is missing a private card")
             conn.commit()
         except Exception:
             conn.rollback()
@@ -40702,6 +41175,9 @@ def _duel_mark_invite_message(invite_id: int, chat_id: int, msg_id: int):
 
 def _duel_edit_invite_message(invite_row, text: str, reply_markup=None):
     try:
+        if int(invite_row["chat_id"] or 0) > 0:
+            _duel_dm_edit("invite", int(invite_row["invite_id"]), text, reply_markup)
+            return
         inline_id = str(invite_row["msg_inline_id"] or "").strip()
         if inline_id:
             limited_edit_message_text(
@@ -40729,6 +41205,9 @@ def _duel_edit_invite_message(invite_row, text: str, reply_markup=None):
 
 def _duel_edit_duel_message(duel_row, text: str, reply_markup=None):
     try:
+        if int(duel_row["chat_id"] or 0) > 0:
+            _duel_dm_edit("duel", int(duel_row["duel_id"]), text, reply_markup)
+            return
         inline_id = str(duel_row["msg_inline_id"] or "").strip()
         if inline_id:
             limited_edit_message_text(
@@ -40778,13 +41257,14 @@ def _duel_by_id(duel_id: int):
     )
 
 def _duel_active_by_user_in_chat(chat_id: int, user_id: int):
+    scope, scope_id = _duel_scope_filter(chat_id)
     return db_one(
         "SELECT duel_id, invite_id, chat_id, challenger_id, target_id, stake_amount, started_at, next_action_until, current_turn_user_id, "
         "turns_done, challenger_aim_bonus, target_aim_bonus, status, winner_id, loser_id, msg_chat_id, msg_id, msg_inline_id, comment_text, ended_at "
         "FROM duels "
-        "WHERE chat_id=? AND status='active' AND (challenger_id=? OR target_id=?) "
+        f"WHERE {scope} AND status='active' AND (challenger_id=? OR target_id=?) "
         "ORDER BY duel_id DESC LIMIT 1",
-        (int(chat_id), int(user_id), int(user_id))
+        (scope_id, int(user_id), int(user_id))
     )
 
 def _duel_set_message_ref(duel_id: int, chat_id: int, msg_id: int):
@@ -40824,6 +41304,9 @@ def _duel_forget_message_autodelete(duel_row):
         if not duel_row:
             return
 
+        if int(duel_row["chat_id"] or 0) > 0:
+            _duel_dm_hold("duel", int(duel_row["duel_id"]), True)
+            return
         chat_id = int(duel_row["msg_chat_id"] or 0)
         msg_id = int(duel_row["msg_id"] or 0)
         if chat_id == 0 or msg_id == 0:
@@ -40842,6 +41325,9 @@ def _duel_remember_message_autodelete(duel_row):
         if not duel_row:
             return
 
+        if int(duel_row["chat_id"] or 0) > 0:
+            _duel_dm_hold("duel", int(duel_row["duel_id"]), False)
+            return
         chat_id = int(duel_row["msg_chat_id"] or 0)
         msg_id = int(duel_row["msg_id"] or 0)
         if chat_id == 0 or msg_id == 0:
@@ -40851,7 +41337,9 @@ def _duel_remember_message_autodelete(duel_row):
     except Exception:
         pass
 
-def _duel_action_cb(tag: str, duel_id: int, actor_id: int) -> str:
+def _duel_action_cb(tag: str, duel_id: int, actor_id: int, *, duel_row=None) -> str:
+    if duel_row is not None and int(duel_row["chat_id"] or 0) > 0:
+        return f"DPM:{tag}:{int(duel_id)}:{int(actor_id)}:{int(duel_row['turns_done'] or 0)}"
     return f"{str(tag)}:{int(duel_id)}:{int(actor_id)}"
 
 def kb_duel_actions(duel_row) -> InlineKeyboardMarkup:
@@ -40860,32 +41348,40 @@ def kb_duel_actions(duel_row) -> InlineKeyboardMarkup:
     actor_id = int(duel_row["current_turn_user_id"] or 0)
 
     kb.row(
-        _ikb("🔫 Выстрел", callback_data=_duel_action_cb(CB_DUEL_FIRE, duel_id, actor_id), style="success"),
-        _ikb("👁️‍🗨️ Прицелиться", callback_data=_duel_action_cb(CB_DUEL_AIM, duel_id, actor_id)),
+        _ikb("🔫 Выстрел", callback_data=_duel_action_cb(CB_DUEL_FIRE, duel_id, actor_id, duel_row=duel_row), style="success"),
+        _ikb("👁️‍🗨️ Прицелиться", callback_data=_duel_action_cb(CB_DUEL_AIM, duel_id, actor_id, duel_row=duel_row)),
     )
 
     opponent_id = _duel_opponent_id(duel_row, actor_id)
     if _duel_actor_bonus(duel_row, opponent_id) > 0:
         kb.row(
-            _ikb("🪃 Сбить прицел", callback_data=_duel_action_cb(CB_DUEL_BREAK_AIM, duel_id, actor_id))
+            _ikb("🪃 Сбить прицел", callback_data=_duel_action_cb(CB_DUEL_BREAK_AIM, duel_id, actor_id, duel_row=duel_row))
         )
 
     if int(duel_row["turns_done"] or 0) == 0:
         kb.row(
             _ikb(
                 "✖️ Отменить дуэль",
-                callback_data=_duel_action_cb(CB_DUEL_CANCEL, duel_id, int(duel_row["challenger_id"])),
+                callback_data=_duel_action_cb(CB_DUEL_CANCEL, duel_id, int(duel_row["challenger_id"]), duel_row=duel_row),
                 style="danger"
             )
         )
 
     kb.row(
-        _ikb("🏳️ Сдаться", callback_data=_duel_action_cb(CB_DUEL_SURRENDER, duel_id, actor_id), style="danger")
+        _ikb("🏳️ Сдаться", callback_data=_duel_action_cb(CB_DUEL_SURRENDER, duel_id, actor_id, duel_row=duel_row), style="danger")
     )
     return kb
 
 def _duel_emit_state(duel_row, text: str, reply_markup=None, *, via_message=None, edit_existing: bool = True):
     duel_id = int(duel_row["duel_id"])
+
+    if int(duel_row["chat_id"] or 0) > 0:
+        _duel_edit_duel_message(duel_row, text, reply_markup)
+        if duel_row["status"] == "active":
+            _duel_forget_message_autodelete(duel_row)
+        else:
+            _duel_remember_message_autodelete(duel_row)
+        return
 
     if edit_existing:
         inline_id = str(duel_row["msg_inline_id"] or "").strip()
@@ -40948,7 +41444,7 @@ def _duel_hit_text(chat_id: int, winner_id: int, loser_id: int, stake_amount: in
         wtag = public_user_tag(int(winner_id))
         ltag = public_user_tag(int(loser_id))
 
-    streak_label = _duel_next_win_streak_label(int(winner_id))
+    streak_label = _duel_next_win_streak_label(int(winner_id)) if int(chat_id) <= 0 else ""
     streak_text = f" {h(streak_label)}" if streak_label else ""
 
     return (
@@ -41070,7 +41566,7 @@ def _duel_draw_text(chat_id: int, challenger_id: int, target_id: int) -> str:
 def _duel_stats_ensure(user_id: int):
     db_exec("INSERT OR IGNORE INTO duel_stats(user_id) VALUES (?)", (int(user_id),), commit=True)
 
-def _duel_stats_add_win(user_id: int, stake_amount: int):
+def _duel_stats_add_win(user_id: int, stake_amount: int, *, record_streak: bool = True):
     _duel_stats_ensure(int(user_id))
     row = db_one(
         "SELECT wins, draws, losses, max_win_materials, max_lose_materials, win_streak, best_win_streak "
@@ -41081,7 +41577,7 @@ def _duel_stats_add_win(user_id: int, stake_amount: int):
     best_streak = int(row["best_win_streak"] or 0) if row else 0
     max_win = int(row["max_win_materials"] or 0) if row else 0
 
-    new_streak = cur_streak + 1
+    new_streak = cur_streak + int(record_streak)
     new_best = max(best_streak, new_streak)
     new_max_win = max(max_win, int(stake_amount or 0))
 
@@ -41091,7 +41587,7 @@ def _duel_stats_add_win(user_id: int, stake_amount: int):
         commit=True
     )
 
-def _duel_stats_add_loss(user_id: int, stake_amount: int):
+def _duel_stats_add_loss(user_id: int, stake_amount: int, *, record_streak: bool = True):
     _duel_stats_ensure(int(user_id))
     row = db_one(
         "SELECT max_lose_materials FROM duel_stats WHERE user_id=?",
@@ -41101,8 +41597,9 @@ def _duel_stats_add_loss(user_id: int, stake_amount: int):
     new_max_lose = max(max_lose, int(stake_amount or 0))
 
     db_exec(
-        "UPDATE duel_stats SET losses=COALESCE(losses,0)+1, win_streak=0, max_lose_materials=? WHERE user_id=?",
-        (int(new_max_lose), int(user_id)),
+        "UPDATE duel_stats SET losses=COALESCE(losses,0)+1, "
+        "win_streak=CASE WHEN ? THEN 0 ELSE win_streak END, max_lose_materials=? WHERE user_id=?",
+        (int(record_streak), int(new_max_lose), int(user_id)),
         commit=True
     )
 
@@ -41140,8 +41637,9 @@ def _duel_finish_victory(duel_row, winner_id: int, loser_id: int, text: str, *, 
         commit=True
     )
 
-    _duel_stats_add_win(int(winner_id), int(stake_amount))
-    _duel_stats_add_loss(int(loser_id), int(stake_amount))
+    record_streak = int(duel_row["chat_id"] or 0) <= 0
+    _duel_stats_add_win(int(winner_id), int(stake_amount), record_streak=record_streak)
+    _duel_stats_add_loss(int(loser_id), int(stake_amount), record_streak=record_streak)
 
     fresh = _duel_by_id(int(duel_id)) or duel_row
     _duel_emit_state(
@@ -41604,13 +42102,16 @@ def _duel_current_win_streak_from_history(history: list[str]) -> int:
         break
     return int(streak)
 
-def _duel_collect_chat_stats(chat_id: int) -> list[dict]:
+def _duel_collect_chat_stats(chat_id: int | None) -> list[dict]:
+    chat_filter = "AND chat_id=? " if chat_id is not None else ""
+    params = () if chat_id is None else (int(chat_id),)
     rows = db_all(
         "SELECT duel_id, challenger_id, target_id, stake_amount, status, winner_id, loser_id, ended_at "
         "FROM duels "
-        "WHERE chat_id=? AND status IN ('finished','draw') "
-        "ORDER BY COALESCE(ended_at,0) ASC, duel_id ASC",
-        (int(chat_id),)
+        "WHERE status IN ('finished','draw') "
+        + chat_filter
+        + "ORDER BY COALESCE(ended_at,0) ASC, duel_id ASC",
+        params,
     ) or []
 
     stats: dict[int, dict] = {}
@@ -41625,6 +42126,8 @@ def _duel_collect_chat_stats(chat_id: int) -> list[dict]:
                 "losses": 0,
                 "max_win_materials": 0,
                 "max_lose_materials": 0,
+                "total_win_materials": 0,
+                "total_lose_materials": 0,
                 "history": [],
             }
         return stats[uid]
@@ -41647,12 +42150,14 @@ def _duel_collect_chat_stats(chat_id: int) -> list[dict]:
             if winner_id > 0:
                 w = _ensure(int(winner_id))
                 w["wins"] = int(w["wins"]) + 1
+                w["total_win_materials"] += stake_amount
                 w["max_win_materials"] = max(int(w["max_win_materials"]), int(stake_amount))
                 w["history"].append("W")
 
             if loser_id > 0:
                 l = _ensure(int(loser_id))
                 l["losses"] = int(l["losses"]) + 1
+                l["total_lose_materials"] += stake_amount
                 l["max_lose_materials"] = max(int(l["max_lose_materials"]), int(stake_amount))
                 l["history"].append("L")
 
@@ -41781,10 +42286,19 @@ def _duel_collect_inline_stats() -> list[dict]:
     )
     return out
 
-def _duel_stats_row_text(row: dict, place: int, *, highlighted: bool = False) -> str:
+def _duel_stats_row_text(
+    row: dict, place: int, *, highlighted: bool = False, overall: bool = False
+) -> str:
     pct_text = _fmt_pct_text(float(row["pct"]))
-    extra = _duel_streak_label(int(row["streak"]))
-    extra = f" {extra}" if extra else ""
+    max_win = _fmt_k(int(row["max_win_materials"]))
+    max_loss = _fmt_k(int(row["max_lose_materials"]))
+    if overall:
+        total_win = _fmt_k(int(row["total_win_materials"]))
+        total_loss = _fmt_k(int(row["total_lose_materials"]))
+        materials = f"{total_win} / {total_loss} ({max_win} / {max_loss})"
+    else:
+        streak = _duel_streak_label(int(row["streak"]))
+        materials = f"{max_win} / {max_loss}" + (f" {streak}" if streak else "")
 
     if highlighted:
         name_html = underlined_public_user_tag(int(row["user_id"]))
@@ -41797,14 +42311,16 @@ def _duel_stats_row_text(row: dict, place: int, *, highlighted: bool = False) ->
         f"<b>{int(row['draws'])}</b> | "
         f"<b>{int(row['losses'])}</b> | "
         f"({pct_text}) | "
-        f"💊 {_fmt_k(int(row['max_win_materials']))} / {_fmt_k(int(row['max_lose_materials']))}{extra}"
+        f"💊 {materials}"
     )
 
-def _render_duel_stats_from_rows(rows: list[dict], title: str, viewer_id: int = 0) -> str:
-    lines = [
-        title,
-        "№|имя|в|н|п|выигр/проигр",
-    ]
+def _render_duel_stats_from_rows(
+    rows: list[dict], title: str, viewer_id: int = 0, *, overall: bool = False
+) -> str:
+    columns = "№|имя|в|н|п|выигр/проигр"
+    if overall:
+        columns += " всего (макс.)"
+    lines = [title, columns]
 
     if not rows:
         lines.append("Нет данных.")
@@ -41828,7 +42344,8 @@ def _render_duel_stats_from_rows(rows: list[dict], title: str, viewer_id: int = 
             _duel_stats_row_text(
                 row,
                 i,
-                highlighted=(int(row["user_id"]) == int(viewer_id))
+                highlighted=(int(row["user_id"]) == int(viewer_id)),
+                overall=overall,
             )
         )
 
@@ -41840,7 +42357,8 @@ def _render_duel_stats_from_rows(rows: list[dict], title: str, viewer_id: int = 
             _duel_stats_row_text(
                 viewer_row,
                 int(viewer_place),
-                highlighted=True
+                highlighted=True,
+                overall=overall,
             )
         )
 
@@ -41855,6 +42373,13 @@ def render_duel_stats_text(chat_id: int, chat_title: str, viewer_id: int = 0) ->
             rows,
             f"⚔️ Рейтинг дуэлянтов беседы <b>{h(title)}</b>",
             int(viewer_id or 0)
+        )
+
+def render_overall_duel_stats_text(viewer_id: int) -> str:
+    rows = _duel_collect_chat_stats(None)
+    with chat_name_context(0):
+        return _render_duel_stats_from_rows(
+            rows, "⚔️ Общий рейтинг дуэлянтов", int(viewer_id), overall=True,
         )
 
 def _duel_settle_bets_victory(duel_row, winner_id: int):
@@ -41985,7 +42510,8 @@ def _duel_parse_call_args(message, parsed: Parsed, with_stake: bool):
         return None, None, 0, "", "📑 Укажите пользователя."
     return int(target_id), target_user_obj, 0, str(comment_text or "").strip(), ""
 
-def _duel_create_invite(chat_id: int, challenger_id: int, target_id: int, stake_amount: int, comment_text: str = ""):
+def _duel_create_invite(chat_id: int, challenger_id: int, target_id: int, stake_amount: int, comment_text: str = "",
+                        *, sending: bool = False):
     now = int(now_ts())
     expires_at = int(now + DUEL_INVITE_TIMEOUT_SEC)
 
@@ -41993,11 +42519,21 @@ def _duel_create_invite(chat_id: int, challenger_id: int, target_id: int, stake_
         c = conn.cursor()
         try:
             c.execute("BEGIN")
+            if sending and stake_amount > 0:
+                c.execute(
+                    "UPDATE labs SET all_bio_mater=COALESCE(all_bio_mater,0)-? "
+                    "WHERE user_id=? AND COALESCE(all_bio_mater,0)>=?",
+                    (int(stake_amount), int(challenger_id), int(stake_amount)),
+                )
+                if c.rowcount != 1:
+                    conn.rollback()
+                    return 0
 
             c.execute(
                 "INSERT INTO duel_invites(chat_id, challenger_id, target_id, stake_amount, created_at, expires_at, status, comment_text, msg_chat_id, msg_id, msg_inline_id) "
-                "VALUES (?,?,?,?,?,?, 'pending', ?, 0, 0, '')",
-                (int(chat_id), int(challenger_id), int(target_id), int(stake_amount), int(now), int(expires_at), str(comment_text or "").strip())
+                "VALUES (?,?,?,?,?,?,?,?,0,0,'')",
+                (int(chat_id), int(challenger_id), int(target_id), int(stake_amount), int(now),
+                 int(expires_at), "sending" if sending else "pending", str(comment_text or "").strip())
             )
             invite_id = int(c.lastrowid)
             conn.commit()
@@ -42075,12 +42611,13 @@ def _inline_duel_offer_article(
         raise
 
 def _duel_cancel_other_invites_for_target(chat_id: int, target_id: int, accepted_invite_id: int, accepted_challenger_id: int):
+    scope, scope_id = _duel_scope_filter(chat_id)
     rows = db_all(
         "SELECT invite_id, chat_id, challenger_id, target_id, stake_amount, created_at, expires_at, status, comment_text, msg_chat_id, msg_id, msg_inline_id, target_username "
         "FROM duel_invites "
-        "WHERE chat_id=? AND target_id=? AND status='pending' AND invite_id<>? "
+        f"WHERE {scope} AND target_id=? AND status='pending' AND invite_id<>? "
         "ORDER BY invite_id ASC",
-        (int(chat_id), int(target_id), int(accepted_invite_id))
+        (scope_id, int(target_id), int(accepted_invite_id))
     ) or []
 
     for r in rows:
@@ -42109,7 +42646,8 @@ def _duel_accept_invite(
         inv = _duel_invite_by_id(int(invite_id))
         if not inv:
             return False, "📑 Вызов на дуэль не найден."
-        if (inv["status"] or "").strip() != "pending":
+        expires_at = int(inv["expires_at"] or 0)
+        if (inv["status"] or "").strip() != "pending" or (expires_at and expires_at <= now_ts()):
             return False, "📑 Этот вызов уже неактивен."
 
         challenger_id = int(inv["challenger_id"] or 0)
@@ -42174,6 +42712,14 @@ def _duel_accept_invite(
                 ),
             )
             duel_id = int(c.lastrowid)
+            if chat_id > 0:
+                c.execute(
+                    "INSERT INTO duel_dm_views(kind,ref_id,user_id,message_id) "
+                    "SELECT 'duel',?,user_id,message_id FROM duel_dm_views WHERE kind='invite' AND ref_id=?",
+                    (duel_id, int(invite_id)),
+                )
+                if c.rowcount != 2:
+                    raise RuntimeError("Duel invitation is missing a private card")
             conn.commit()
         except Exception:
             conn.rollback()
@@ -42194,7 +42740,9 @@ def _duel_accept_invite(
     else:
         txt = _duel_started_text(chat_id, challenger_id, target_id, stake_amount, first_turn_id, comment_text)
 
-    if edit_invite_message:
+    if chat_id > 0:
+        _duel_emit_state(fresh_duel, txt, reply_markup=kb_duel_actions(fresh_duel))
+    elif edit_invite_message:
         _duel_edit_invite_message(dict(inv, msg_inline_id=inline_id), txt, reply_markup=kb_duel_actions(fresh_duel))
         _duel_forget_invite_message_autodelete(inv)
         _duel_forget_message_autodelete(fresh_duel)
@@ -42248,7 +42796,7 @@ def _duel_decline_invite(
     _duel_refund_invite_stake(inv)
 
     txt = _duel_declined_text(chat_id, challenger_id, target_id)
-    if edit_invite_message:
+    if edit_invite_message or chat_id > 0:
         _duel_edit_invite_message(dict(inv, msg_inline_id=inline_id), txt)
 
     _duel_schedule_invite_message_autodelete(inv)
@@ -42260,13 +42808,13 @@ def _duel_housekeeping_once(now_value: int):
     pending = db_all(
         "SELECT invite_id, chat_id, challenger_id, target_id, stake_amount, created_at, expires_at, status, comment_text, msg_chat_id, msg_id, msg_inline_id, target_username "
         "FROM duel_invites "
-        "WHERE status='pending' AND expires_at>0 AND expires_at<=? "
+        "WHERE status IN ('sending','pending') AND expires_at>0 AND expires_at<=? "
         "ORDER BY invite_id ASC",
         (int(now_value),)
     ) or []
     for inv in pending:
         changed = db_exec(
-            "UPDATE duel_invites SET status='expired' WHERE invite_id=? AND status='pending'",
+            "UPDATE duel_invites SET status='expired' WHERE invite_id=? AND status IN ('sending','pending')",
             (int(inv["invite_id"]),),
             commit=True,
         )
@@ -42285,29 +42833,184 @@ def _duel_housekeeping_once(now_value: int):
         (int(now_value),)
     ) or []
     for duel in active:
-        db_exec(
-            "UPDATE duels SET status='cancelled', ended_at=? WHERE duel_id=?",
-            (int(now_value), int(duel["duel_id"])),
-            commit=True
-        )
-        _duel_refund_duel_stakes(duel)
-        _duel_mark_bets_refunded(int(duel["duel_id"]))
-        txt = _duel_inactive_text(int(duel["chat_id"]), int(duel["current_turn_user_id"] or 0))
-        _duel_edit_duel_message(duel, txt)
+        private = int(duel["chat_id"] or 0) > 0
+        with (_DUEL_DM_STATE_LOCK if private else nullcontext()):
+            changed = db_exec(
+                "UPDATE duels SET status='cancelled', ended_at=? "
+                "WHERE duel_id=? AND status='active' AND next_action_until=?",
+                (now_value, int(duel["duel_id"]), int(duel["next_action_until"])),
+                commit=True
+            )
+            if changed != 1:
+                continue
+            _duel_refund_duel_stakes(duel)
+            _duel_mark_bets_refunded(int(duel["duel_id"]))
+            txt = _duel_inactive_text(int(duel["chat_id"]), int(duel["current_turn_user_id"] or 0))
+            _duel_edit_duel_message(duel, txt)
+            if private:
+                _duel_remember_message_autodelete(duel)
+
+# ОТПРАВКА АДРЕСНОГО ВЫЗОВА
+def _duel_activate_sent_invite(invite_id: int) -> bool:
+    with DB_LOCK:
+        inv = _duel_invite_by_id(int(invite_id))
+        if not inv or inv["status"] != "sending":
+            return False
+        chat_id = int(inv["chat_id"])
+        if chat_id > 0 and any(
+            _duel_user_has_active_duel_in_chat(chat_id, int(inv[key]))
+            for key in ("challenger_id", "target_id")
+        ):
+            return False
+        return db_exec(
+            "UPDATE duel_invites SET status='pending' WHERE invite_id=? AND status='sending' AND expires_at>?",
+            (int(invite_id), now_ts()), commit=True,
+        ) == 1
+
+def _duel_invite_failure_text(actor_id: int) -> str:
+    title = "миледи" if get_user_gender(int(actor_id)) == "female" else "милорд"
+    return f"📜 Увы, {title}, Вы не были услышаны("
+
+def _duel_abort_outgoing_invite(invite_id: int):
+    with DB_LOCK, conn:
+        inv = _duel_invite_by_id(int(invite_id))
+        if not inv or inv["status"] not in ("sending", "pending"):
+            return
+        changed = conn.execute(
+            "UPDATE duel_invites SET status='cancelled' WHERE invite_id=? AND status IN ('sending','pending')",
+            (int(invite_id),),
+        ).rowcount
+        if changed == 1:
+            _duel_refund_invite_stake(inv)
+
+def _duel_report_invite_failure(message, invite_id: int, *, private_delivery: bool):
+    actor_id = int(message.from_user.id)
+    text = _duel_invite_failure_text(actor_id)
+    try:
+        inv = _duel_invite_by_id(invite_id) if invite_id else None
+        if private_delivery and inv and int(inv["chat_id"] or 0) > 0:
+            views = _duel_dm_views("invite", invite_id)
+            if views:
+                for view in views:
+                    user_id = int(view["user_id"])
+                    result = text if user_id == actor_id else "📑 Этот вызов уже неактивен."
+                    _duel_dm_edit_view(user_id, int(view["message_id"]), result)
+                _duel_dm_hold("invite", invite_id, False)
+                return
+        if private_delivery and message.chat.type != "private":
+            bot.send_message(actor_id, text)
+        else:
+            bot.reply_to(message, text)
+    except Exception as error:
+        if not _is_send_text_forbidden_error(error) and getattr(error, "error_code", None) != 403:
+            send_error_report("duel_invite.report", error)
+
+def _duel_move_invite_to_dm(invite_id: int, caller: int, target: int) -> bool:
+    if target <= 0:
+        return False
+    with _DUEL_DM_STATE_LOCK, DB_LOCK:
+        if (_duel_user_has_active_duel_in_chat(caller, caller)
+                or _duel_user_has_active_duel_in_chat(caller, target)
+                or _duel_user_has_outgoing_pending_invite_in_chat(caller, caller)):
+            return False
+        return db_exec(
+            "UPDATE duel_invites SET chat_id=? WHERE invite_id=? AND status='sending'",
+            (caller, invite_id), commit=True,
+        ) == 1
+
+def _duel_start_addressed_message(message, target_id: int, stake_amount: int, comment_text: str):
+    uid = int(message.from_user.id)
+    chat_id = int(message.chat.id)
+    private_delivery = message.chat.type == "private"
+    invite_id = 0
+    try:
+        if private_delivery and target_id <= 0:
+            _duel_report_invite_failure(message, 0, private_delivery=True)
+            return
+
+        with DB_LOCK:
+            if (_duel_user_has_active_duel_in_chat(chat_id, uid)
+                    or _duel_user_has_outgoing_pending_invite_in_chat(chat_id, uid)):
+                error_text = 'Вы уже участвуете в дуэли или ожидаете ответа на свой вызов в этом чате'
+            elif _duel_user_has_active_duel_in_chat(chat_id, target_id):
+                error_text = 'Этот пользователь уже участвует в другой дуэли в этом чате'
+            else:
+                error_text = ""
+                invite_id = _duel_create_invite(chat_id, uid, target_id, stake_amount, comment_text, sending=True)
+        if error_text:
+            bot.reply_to(message, _command_hint_text(error_text))
+            return
+        if not invite_id:
+            set_balance_chain_state_from_message(
+                message, BALCHAIN_DUEL_STAKE, "Повторить вызов",
+                {"stake_amount": stake_amount, "target_id": target_id, "comment_text": comment_text},
+            )
+            bot.reply_to(
+                message, _command_hint_text('У вас недостаточно био-материалов для дуэли со ставкой'),
+                reply_markup=kb_open_balance(uid),
+            )
+            return
+
+        state = get_balance_chain_state(uid)
+        if state and str(state.get("chain_kind") or "") == BALCHAIN_DUEL_STAKE:
+            clear_balance_chain_state(uid)
+
+        if not private_delivery:
+            text = _duel_invite_text(chat_id, uid, target_id, stake_amount, comment_text)
+            try:
+                sent = bot.reply_to(
+                    message, text, parse_mode="HTML", disable_web_page_preview=True,
+                    reply_markup=kb_duel_invite(invite_id, target_id, uid),
+                    _raise_group_write_denial=True,
+                )
+            except Exception as error:
+                if not _is_send_text_forbidden_error(error):
+                    raise
+                private_delivery = True
+                if not _duel_move_invite_to_dm(invite_id, uid, target_id):
+                    _duel_abort_outgoing_invite(invite_id)
+                    _duel_report_invite_failure(message, invite_id, private_delivery=True)
+                    return
+            else:
+                if sent is not None:
+                    _duel_mark_invite_message(invite_id, int(sent.chat.id), int(sent.message_id))
+                    if _duel_activate_sent_invite(invite_id):
+                        return
+                _duel_abort_outgoing_invite(invite_id)
+                _duel_report_invite_failure(message, invite_id, private_delivery=False)
+                return
+
+        inv = _duel_invite_by_id(invite_id)
+        delivered, _reason = _duel_deliver_dm_invite(inv) if inv else (False, "")
+        if delivered:
+            return
+        _duel_abort_outgoing_invite(invite_id)
+        _duel_report_invite_failure(message, invite_id, private_delivery=True)
+    except Exception as error:
+        if invite_id:
+            _duel_abort_outgoing_invite(invite_id)
+        _duel_report_invite_failure(message, invite_id, private_delivery=private_delivery)
+        if getattr(error, "error_code", None) not in (400, 403) and not _is_send_text_forbidden_error(error):
+            send_error_report("duel_create_invite", error)
 
 def handle_duel_commands(message, parsed: Parsed):
-    if not _require_group_chat(message):
-        return
+    private = message.chat.type == "private"
+    if not private or parsed.cmd in ("duel_bets_list", "duel_bet"):
+        if not _require_group_chat(message):
+            return
 
     uid = int(message.from_user.id)
     chat_id = int(message.chat.id)
 
     if parsed.cmd == "duel_stats":
-        text = render_duel_stats_text(
-            int(chat_id),
-            (getattr(message.chat, "title", None) or "").strip(),
-            int(uid)
-        )
+        if message.chat.type == "private":
+            text = render_overall_duel_stats_text(int(uid))
+        else:
+            text = render_duel_stats_text(
+                int(chat_id),
+                (getattr(message.chat, "title", None) or "").strip(),
+                int(uid),
+            )
         bot.reply_to(message, text, parse_mode="HTML", disable_web_page_preview=True)
         return
 
@@ -42373,7 +43076,7 @@ def handle_duel_commands(message, parsed: Parsed):
 
         try:
             if parsed.cmd == "duel_accept":
-                ok, msg = _duel_accept_invite(int(inv["invite_id"]), int(uid), edit_invite_message=False)
+                ok, msg = _duel_accept_invite(int(inv["invite_id"]), int(uid), edit_invite_message=private)
                 if not ok:
                     if msg == "📝 У вас недостаточно био-материалов для дуэли со ставкой.":
                         bot.reply_to(message, _command_hint(msg), reply_markup=kb_open_balance(int(uid)))
@@ -42381,6 +43084,8 @@ def handle_duel_commands(message, parsed: Parsed):
                         bot.reply_to(message, _command_hint(msg))
                     return
 
+                if private:
+                    return
                 duel_row = _duel_active_by_user_in_chat(int(chat_id), int(uid))
                 if not duel_row:
                     bot.reply_to(message, "✅ Дуэль началась.")
@@ -42395,9 +43100,11 @@ def handle_duel_commands(message, parsed: Parsed):
                 )
                 return
 
-            ok, msg = _duel_decline_invite(int(inv["invite_id"]), int(uid), edit_invite_message=False)
+            ok, msg = _duel_decline_invite(int(inv["invite_id"]), int(uid), edit_invite_message=private)
             if not ok:
                 bot.reply_to(message, _command_hint(msg))
+                return
+            if private:
                 return
 
             bot.reply_to(
@@ -42437,17 +43144,15 @@ def handle_duel_commands(message, parsed: Parsed):
             bot.reply_to(
                 message,
                 _command_hint_text('В этом чате у вас нет активной дуэли'),
-                reply_markup=kb_duel_no_active(int(uid))
+                reply_markup=None if private else kb_duel_no_active(uid)
             )
             return
     
         try:
-            ok, msg = _duel_cancel_before_moves(
-                duel_row,
-                int(uid),
-                via_message=message,
-                edit_existing=False
-            )
+            if private:
+                ok, msg = _duel_dm_perform(int(duel_row["duel_id"]), uid, "cancel")
+            else:
+                ok, msg = _duel_cancel_before_moves(duel_row, uid, via_message=message, edit_existing=False)
         except Exception as e:
             send_error_report("duel_cancel_text", e)
             bot.reply_to(message, _command_hint_text('Не удалось отменить дуэль'))
@@ -42464,7 +43169,7 @@ def handle_duel_commands(message, parsed: Parsed):
             bot.reply_to(
                 message,
                 _command_hint_text('В этом чате у вас нет активной дуэли'),
-                reply_markup=kb_duel_no_active(int(uid))
+                reply_markup=None if private else kb_duel_no_active(uid)
             )
             return
 
@@ -42476,13 +43181,12 @@ def handle_duel_commands(message, parsed: Parsed):
         }
 
         try:
-            ok, err = _duel_perform_action(
-                duel_row,
-                int(uid),
-                action_map[parsed.cmd],
-                via_message=message,
-                edit_existing=False
-            )
+            if private:
+                ok, err = _duel_dm_perform(int(duel_row["duel_id"]), uid, action_map[parsed.cmd])
+            else:
+                ok, err = _duel_perform_action(
+                    duel_row, uid, action_map[parsed.cmd], via_message=message, edit_existing=False,
+                )
         except Exception as e:
             send_error_report("duel_action_text", e)
             bot.reply_to(message, _command_hint_text('Не удалось выполнить действие дуэли'))
@@ -42516,53 +43220,65 @@ def handle_duel_commands(message, parsed: Parsed):
         bot.reply_to(message, _command_hint_text('Как бы Вам не хотелось показать своё преимущество перед искуственным соперником, бот…'))
         return
 
-    if _duel_user_has_active_duel_in_chat(int(chat_id), int(uid)) or _duel_user_has_outgoing_pending_invite_in_chat(int(chat_id), int(uid)):
-        bot.reply_to(message, _command_hint_text('Вы уже участвуете в дуэли или ожидаете ответа на свой вызов в этом чате'))
+    _duel_start_addressed_message(message, int(target_id), int(stake_amount), str(comment_text or "").strip())
+
+# ХОДЫ В ЛИЧНЫХ ДУЭЛЯХ
+def _duel_dm_perform(duel_id: int, actor_id: int, action: str, *, move_number=None, message_id=None):
+    with _DUEL_DM_STATE_LOCK, DB_LOCK:
+        duel = _duel_by_id(int(duel_id))
+        if not duel or int(duel["chat_id"] or 0) <= 0:
+            return False, "📑 Личная дуэль не найдена."
+        if actor_id not in (int(duel["challenger_id"]), int(duel["target_id"])):
+            return False, "📑 Вы не участвуете в этой дуэли."
+        if message_id is not None and not any(
+            int(view["user_id"]) == actor_id and int(view["message_id"]) == message_id
+            for view in _duel_dm_views("duel", duel_id)
+        ):
+            return False, "📑 Эта карточка дуэли уже неактивна."
+        if move_number is not None and move_number != int(duel["turns_done"] or 0):
+            return False, "📑 Этот ход уже завершён."
+        if action == "rematch":
+            return _duel_start_rematch_from_finished(duel, actor_id)
+        if duel["status"] != "active":
+            return False, "📑 Эта дуэль уже завершена."
+        if int(duel["next_action_until"] or 0) <= now_ts():
+            return False, "📑 Время хода истекло."
+        if action == "cancel":
+            return _duel_cancel_before_moves(duel, actor_id)
+        return _duel_perform_action(duel, actor_id, action)
+
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("DPM:"))
+def cb_duel_dm_action(cq):
+    parts = (cq.data or "").split(":")
+    message = getattr(cq, "message", None)
+    chat = getattr(message, "chat", None)
+    if len(parts) != 5 or getattr(chat, "type", None) != "private":
+        bot.answer_callback_query(cq.id)
         return
-
-    if _duel_user_has_active_duel_in_chat(int(chat_id), int(target_id)):
-        bot.reply_to(message, _command_hint_text('Этот пользователь уже участвует в другой дуэли в этом чате'))
+    action = {
+        CB_DUEL_FIRE: "fire", CB_DUEL_AIM: "aim", CB_DUEL_BREAK_AIM: "break",
+        CB_DUEL_SURRENDER: "surrender", CB_DUEL_CANCEL: "cancel", CB_DUEL_REMATCH: "rematch",
+    }.get(parts[1])
+    if not action or not all(part.isascii() and part.isdigit() for part in parts[2:]):
+        bot.answer_callback_query(cq.id)
         return
-
-    if stake_amount > 0 and not _duel_take_materials(int(uid), int(stake_amount)):
-        set_balance_chain_state_from_message(
-            message,
-            BALCHAIN_DUEL_STAKE,
-            "Повторить вызов",
-            {"stake_amount": int(stake_amount), "target_id": int(target_id), "comment_text": str(comment_text or "").strip()}
-        )
-        bot.reply_to(
-            message,
-            _command_hint_text('У вас недостаточно био-материалов для дуэли со ставкой'),
-            reply_markup=kb_open_balance(int(uid))
-        )
+    duel_id, allowed_id, move_number = map(int, parts[2:])
+    actor_id = int(cq.from_user.id)
+    if int(chat.id) != actor_id or (allowed_id and allowed_id != actor_id):
+        _answer_command_hint(cq, _command_hint_text('Вы не можете нажимать чужие кнопки!'))
         return
-
-    st = get_balance_chain_state(int(uid))
-    if st and str(st.get("chain_kind") or "") == BALCHAIN_DUEL_STAKE:
-        clear_balance_chain_state(int(uid))
-
     try:
-        invite_id = _duel_create_invite(int(chat_id), int(uid), int(target_id), int(stake_amount), str(comment_text or "").strip())
-        txt = _duel_invite_text(int(chat_id), int(uid), int(target_id), int(stake_amount), str(comment_text or "").strip())
-        sent = bot.reply_to(
-            message,
-            txt,
-            parse_mode="HTML",
-            disable_web_page_preview=True,
-            reply_markup=kb_duel_invite(int(invite_id), int(target_id), int(uid))
-        )
-        _duel_mark_invite_message(int(invite_id), int(sent.chat.id), int(sent.message_id))
-    except Exception as e:
-        if int(stake_amount or 0) > 0:
-            _duel_refund_materials(int(uid), int(stake_amount))
+        ok, text = _duel_dm_perform(duel_id, actor_id, action, move_number=move_number,
+                                    message_id=int(message.message_id))
+        if ok:
+            bot.answer_callback_query(cq.id, text or None)
+        else:
+            _answer_command_hint(cq, _command_hint(text), show_alert=True)
+    except Exception as error:
         try:
-            db_exec("DELETE FROM duel_invites WHERE invite_id=?", (int(invite_id),), commit=True)
-        except Exception:
-            pass
-        send_error_report("duel_create_invite", e)
-        bot.reply_to(message, _command_hint_text('Не удалось отправить вызов на дуэль'))
-        return
+            bot.answer_callback_query(cq.id)
+        finally:
+            send_error_report("duel_dm_action", error)
 
 @bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(f"{CB_DUEL_RANDOM}:"))
 def cb_duel_random(cq):
@@ -43117,6 +43833,7 @@ def handle_infect_command(
                     reply_markup=reply_markup,
                     disable_web_page_preview=True,
                     on_done=on_done,
+                    priority=bool(inline_address),
                 )
                 edit_ctx.pop("on_done", None)
                 if pending_notices:
@@ -43717,7 +44434,7 @@ def handle_infect_command(
                 txt += (
                     "\n\n👨‍🔬 "
                     + _gender_pick(
-                        int(attacker_id),
+                        int(target_id),
                         "infect_first_time_actor",
                         amount=_fmt_bio_res_after_po(int(gained))
                     )
@@ -44100,7 +44817,7 @@ def handle_infect_command(
                         result_text += (
                             "\n\n👨‍🔬 "
                             + _gender_pick(
-                                int(attacker_id),
+                                int(tid),
                                 "infect_first_time_actor",
                                 amount=_fmt_bio_res_after_po(int(gained))
                             )
@@ -44169,7 +44886,7 @@ def handle_infect_command(
                 txt += (
                     "\n\n👨‍🔬 "
                     + _gender_pick(
-                        int(attacker_id),
+                        int(last_tid or 0),
                         "infect_first_time_actor",
                         amount=_fmt_bio_res_after_po(int(last_gained))
                     )
@@ -46428,6 +47145,7 @@ def _inline_rp_catalog(
 
     if mode == "мрп":
         actions = list(load_personal_rp_actions(int(uid)).values())
+        actor_gender = get_user_gender(int(uid)) if actions else ""
         counts = {}
 
     else:
@@ -46445,7 +47163,7 @@ def _inline_rp_catalog(
     results = []
     for action in actions[offset:offset + page_size]:
         if mode == "мрп":
-            modifiers = _mrp_modifiers_icons("", str(action.get("action_text") or "")) or "—"
+            modifiers = _mrp_modifiers_icons(_rp_action_text_for_output(action, actor_gender)) or "—"
             desc = f'Использований {int(action.get("uses_count") or 0)} | Моды {modifiers}'
         else:
             sent, received = counts.get(action["stats_key"], (0, 0))
@@ -47321,6 +48039,373 @@ def observe_seen_users(message):
 
     return ContinueHandling()
 
+# ЦИТАТЫ И ЧИСЛОВЫЕ ID СТИКЕРОВ
+_QUOTE_MAX_MESSAGES = 10
+_QUOTE_DM_CACHE = {}
+_QUOTE_DM_LOCK = threading.Lock()
+_QUOTE_MEDIA_LIMIT = 6 * 1024 * 1024
+
+def _quote_command_candidate(text):
+    head = (text or "").lstrip().split("\n", 1)[0]
+    return bool(re.match(r"/(?:qg?|stickerid)(?:@|\s|$)", head, re.IGNORECASE)
+                or re.search(r"\bстик(?:ер)?а?\b", head, re.IGNORECASE))
+
+def _quote_remember_dm(message):
+    chat = getattr(message, "chat", None)
+    uid = getattr(chat, "id", None)
+    mid = getattr(message, "message_id", 0)
+    if getattr(chat, "type", None) != "private" or not mid or not is_creator(uid):
+        return
+    kind = getattr(message, "content_type", "")
+    if kind not in ("text", "photo", "sticker", "video", "animation", "document", "audio", "voice"):
+        return
+    topic = getattr(message, "message_thread_id", None)
+    with _QUOTE_DM_LOCK:
+        for key in list(_QUOTE_DM_CACHE):
+            if key[0] != uid:
+                _QUOTE_DM_CACHE.pop(key, None)
+        if getattr(message, "has_protected_content", False):
+            _QUOTE_DM_CACHE.pop((uid, topic, mid), None)
+            return
+        _QUOTE_DM_CACHE[(uid, topic, mid)] = message
+        while len(_QUOTE_DM_CACHE) > 160:
+            _QUOTE_DM_CACHE.pop(next(iter(_QUOTE_DM_CACHE)))
+
+def _quote_download(file_id, max_size=_QUOTE_MEDIA_LIMIT):
+    if not file_id:
+        return None
+    try:
+        info = bot.get_file(file_id)
+        size = getattr(info, "file_size", None)
+        if not info.file_path or (size and size > max_size):
+            return None
+        data = bot.download_file(info.file_path)
+        return data if data and len(data) <= max_size else None
+    except Exception:
+        return None
+
+def _quote_sticker_assets(sticker):
+    if getattr(sticker, "is_animated", False) or getattr(sticker, "is_video", False):
+        thumb = getattr(sticker, "thumbnail", None) or getattr(sticker, "thumb", None)
+        return getattr(thumb, "file_id", "") or ""
+    return getattr(sticker, "file_id", "") or ""
+
+def _quote_sticker_id(sticker, *, image_file_id=None):
+    unique = getattr(sticker, "file_unique_id", "") or ""
+    file_id = getattr(sticker, "file_id", "") or ""
+    if not unique or not file_id:
+        return None
+    db_exec(
+        "INSERT INTO quote_stickers(file_unique_id, file_id, image_file_id) VALUES (?,?,?) "
+        "ON CONFLICT(file_unique_id) DO UPDATE SET file_id=excluded.file_id, "
+        "image_file_id=COALESCE(NULLIF(excluded.image_file_id,''),quote_stickers.image_file_id)",
+        (unique, file_id, _quote_sticker_assets(sticker) if image_file_id is None else image_file_id), commit=True,
+    )
+    row = db_one("SELECT sticker_id FROM quote_stickers WHERE file_unique_id=?", (unique,))
+    return int(row["sticker_id"]) if row else None
+
+def handle_quote_sticker_id(message):
+    reply = getattr(message, "reply_to_message", None)
+    sticker = getattr(reply, "sticker", None)
+    document = getattr(reply, "document", None)
+    sender = getattr(reply, "from_user", None)
+    own_quote = (document is not None and getattr(sender, "id", None) == BOT_ID
+                 and getattr(document, "file_name", "") == "quote.png")
+    if sticker is None and not own_quote:
+        bot.reply_to(message, "📑 Ответьте командой «Айди стикера» на стикер или на PNG-цитату от /q.")
+        return
+    if getattr(reply, "has_protected_content", False):
+        bot.reply_to(message, "📑 Стикер или цитата с защищённым содержимым не добавлены.")
+        return
+    number = (_quote_sticker_id(sticker) if sticker is not None
+              else _quote_sticker_id(document, image_file_id=document.file_id))
+    if number is None:
+        bot.reply_to(message, "📑 Не удалось получить ID стикера.")
+        return
+    label = "стикера" if sticker is not None else "цитаты"
+    bot.reply_to(message, f"🆔 ID {label}: <code>{number}</code>", parse_mode="HTML")
+
+def _quote_message_name(message):
+    origin = getattr(message, "forward_origin", None)
+    user = getattr(origin, "sender_user", None) or getattr(message, "forward_from", None)
+    if user:
+        name = " ".join(x for x in (getattr(user, "first_name", None), getattr(user, "last_name", None)) if x)
+        return name or "Пользователь", int(user.id)
+    hidden = getattr(origin, "sender_user_name", None) or getattr(message, "forward_sender_name", None)
+    if hidden:
+        return hidden, None
+    channel = (getattr(origin, "sender_chat", None) or getattr(origin, "chat", None)
+               or getattr(message, "forward_from_chat", None) or getattr(message, "sender_chat", None))
+    if channel:
+        return getattr(channel, "title", None) or "Канал", None
+    user = getattr(message, "from_user", None)
+    if user:
+        name = " ".join(x for x in (getattr(user, "first_name", None), getattr(user, "last_name", None)) if x)
+        return name or "Пользователь", int(user.id)
+    return "Пользователь", None
+
+def _quote_media_file(message):
+    kind = getattr(message, "content_type", "")
+    if kind == "photo":
+        sizes = getattr(message, "photo", None) or ()
+        return getattr(sizes[-1], "file_id", "") if sizes else ""
+    media = getattr(message, kind, None)
+    if kind == "sticker" and media:
+        return _quote_sticker_assets(media)
+    if kind in ("video", "animation", "document"):
+        thumb = getattr(media, "thumbnail", None) or getattr(media, "thumb", None)
+        if thumb:
+            return getattr(thumb, "file_id", "") or ""
+    return ""
+
+def _quote_emoji_spans(text, entities=(), *, premium=False):
+    explicit = []
+    for entity in entities or ():
+        if _post_ent_get(entity, "type") != "custom_emoji":
+            continue
+        eid = str(_post_ent_get(entity, "custom_emoji_id", "") or "")
+        if not _is_probably_valid_custom_emoji_id(eid):
+            continue
+        start, end = _post_entity_range_py(text, entity)
+        if start < end and not any(ch.isspace() for ch in text[start:end]):
+            explicit.append((start, end, eid, True))
+
+    spans = []
+    pos = 0
+    for start, end, eid, is_explicit in sorted(explicit):
+        if start < pos:
+            continue
+        spans.append((start, end, eid, is_explicit))
+        pos = end
+    if not premium:
+        return spans
+
+    alternatives = []
+    next_custom = 0
+    pos = 0
+    while pos < len(text):
+        if next_custom < len(spans):
+            start, end, _, _ = spans[next_custom]
+            if pos >= start:
+                pos = max(pos, end)
+                next_custom += 1
+                continue
+        emoji, eid = _find_premium_emoji_at(text, pos)
+        if emoji and eid:
+            end = _rp_emoji_cluster_end(text, pos)
+            if (next_custom >= len(spans) or end <= spans[next_custom][0]) and text[end - 1] != "\ufe0e":
+                eid = _premium_emoji_id(text[pos:end])
+                if eid:
+                    alternatives.append((pos, end, eid, False))
+            pos = min(end, spans[next_custom][0]) if next_custom < len(spans) else end
+        else:
+            pos += 1
+    return sorted(spans + alternatives)
+
+def _quote_keyboard(message, *, premium):
+    markup = getattr(message, "reply_markup", None)
+    rows = (getattr(markup, "keyboard", None) or getattr(markup, "inline_keyboard", None) or ())
+    if isinstance(markup, dict):
+        rows = markup.get("inline_keyboard") or ()
+    result = []
+    for row in rows[:8]:
+        buttons = []
+        for button in row[:8]:
+            get = button.get if isinstance(button, dict) else lambda key: getattr(button, key, None)
+            label = str(get("text") or "").strip()
+            if not label:
+                continue
+            icon_id = str(get("icon_custom_emoji_id") or "")
+            buttons.append({"text": label, "style": str(get("style") or ""), "icon_id": icon_id,
+                            "emoji_spans": _quote_emoji_spans(label, premium=premium),
+                            "link": bool(get("url") or get("web_app") or get("login_url"))})
+        if buttons:
+            result.append(buttons)
+    return result
+
+def _quote_card(message, avatars, *, premium):
+    name, uid = _quote_message_name(message)
+    if uid and uid not in avatars:
+        try:
+            photos = bot.get_user_profile_photos(uid, limit=1).photos
+            avatars[uid] = _quote_download(photos[0][0].file_id) if photos else None
+        except Exception:
+            avatars[uid] = None
+
+    text, entities = _reply_message_text_and_entities(message)
+    media = _quote_download(_quote_media_file(message))
+    if not text and not media:
+        text = {"photo": "Фотография", "sticker": "Стикер", "video": "Видео",
+                "animation": "Анимация", "document": "Файл",
+                "voice": "Голосовое сообщение", "audio": "Аудио"}.get(
+                    getattr(message, "content_type", ""), "Сообщение")
+    with _QUOTE_DM_LOCK:
+        saved = _QUOTE_DM_CACHE.get((message.chat.id, getattr(message, "message_thread_id", None), message.message_id))
+    reply = getattr(message, "reply_to_message", None) or getattr(saved, "reply_to_message", None)
+    reference = None
+    if reply and not getattr(reply, "has_protected_content", False):
+        reply_name, _ = _quote_message_name(reply)
+        preview, preview_entities = _reply_message_text_and_entities(reply)
+        excerpt = getattr(message, "quote", None) or getattr(saved, "quote", None)
+        if getattr(excerpt, "text", None):
+            preview, preview_entities = excerpt.text, getattr(excerpt, "entities", None)
+        reference = {"name": reply_name, "text": preview or "Вложение",
+                     "emoji_spans": _quote_emoji_spans(preview, preview_entities, premium=premium)}
+    return {"name": name, "text": text, "avatar": avatars.get(uid), "reply": reference, "media": media,
+            "emoji_spans": _quote_emoji_spans(text, entities, premium=premium),
+            "buttons": _quote_keyboard(message if getattr(message, "reply_markup", None) else (saved or message),
+                                       premium=premium)}
+
+def _quote_emoji_assets(cards):
+    explicit, alternatives = [], []
+    for card in cards:
+        buttons = [button for row in card["buttons"] for button in row]
+        explicit.extend(button["icon_id"] for button in buttons)
+        for field in [card, card["reply"] or {}, *buttons]:
+            for _, _, eid, is_explicit in field.get("emoji_spans", ()):
+                (explicit if is_explicit else alternatives).append(eid)
+    ids = list(dict.fromkeys(eid for eid in explicit + alternatives
+                             if _is_probably_valid_custom_emoji_id(eid)))[:32]
+    if not ids:
+        return {}
+    try:
+        stickers = bot.get_custom_emoji_stickers(ids) or []
+    except Exception:
+        return {}
+    allowed = set(ids)
+    images = {}
+    for sticker in stickers:
+        eid = str(getattr(sticker, "custom_emoji_id", "") or "")
+        if eid in allowed and eid not in images:
+            image = _quote_download(_quote_sticker_assets(sticker), 512 * 1024)
+            if image:
+                images[eid] = image
+    return images
+
+def handle_quote_commands(message, parsed):
+    if not is_creator(int(message.from_user.id)) or not _require_private_bot_chat(message, always_show=True):
+        return
+    arg = (parsed.args or "").strip()
+    try:
+        from modules.quote_render import render_quote, render_group
+    except ImportError:
+        bot.reply_to(message, "📑 Для цитат нужен модуль modules/quote_render.py и библиотека Pillow.")
+        return
+
+    reference = getattr(message, "reply_to_message", None)
+    if parsed.cmd == "quote_create":
+        if arg and not re.fullmatch(r"[0-9]{1,2}", arg):
+            bot.reply_to(message, "📑 Формат: /q или /q 3 в ответ на первое сообщение.")
+            return
+        count = int(arg or 1)
+        if not 1 <= count <= _QUOTE_MAX_MESSAGES:
+            bot.reply_to(message, f"📑 Укажите от 1 до {_QUOTE_MAX_MESSAGES} сообщений.")
+            return
+        if not reference:
+            bot.reply_to(message, "📑 Ответьте /q на сообщение. Для чужой переписки сначала перешлите сообщения сюда.")
+            return
+        if getattr(reference, "has_protected_content", False):
+            bot.reply_to(message, "📑 Защищённое сообщение нельзя превратить в цитату.")
+            return
+        chat_id = int(message.chat.id)
+        topic = getattr(message, "message_thread_id", None)
+        start, stop = int(reference.message_id), int(message.message_id)
+        if (getattr(getattr(reference, "chat", None), "id", None) != chat_id
+                          or getattr(reference, "message_thread_id", topic) not in (None, topic)
+                          or start >= stop):
+            bot.reply_to(message, "📑 Ответьте на первое сообщение в этом диалоге.")
+            return
+        with _QUOTE_DM_LOCK:
+            nearby = {mid: msg for (cid, thread, mid), msg in _QUOTE_DM_CACHE.items()
+                      if cid == chat_id and thread == topic and start <= mid < stop}
+        nearby.setdefault(start, reference)
+        source = []
+        for mid, msg in sorted(nearby.items()):
+            if getattr(msg, "has_protected_content", False):
+                break
+            previous, _ = _reply_message_text_and_entities(msg)
+            if not re.match(r"^/qg?(?:@[A-Za-z0-9_]+)?(?:\s|$)", previous, re.IGNORECASE):
+                source.append(msg)
+            if len(source) == count:
+                break
+        if len(source) != count:
+            bot.reply_to(message, f"📑 В доступной истории нашлось {len(source)} из {count}. Перешлите сообщения в ЛС и повторите /q.")
+            return
+        try:
+            avatars = {}
+            premium = premium_emoji_enabled()
+            cards = [_quote_card(item, avatars, premium=premium) for item in source]
+            data = render_quote(cards, emoji_assets=_quote_emoji_assets(cards))
+            upload = io.BytesIO(data)
+            if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                upload.name = "quote.png"
+                sent = bot.send_document(chat_id, upload, message_thread_id=topic)
+            else:
+                upload.name = "quote.webp"
+                sent = bot.send_sticker(chat_id, upload, message_thread_id=topic)
+            remember_reply_pair_for_autodelete(sent, message)
+        except (ValueError, OSError, telebot.apihelper.ApiTelegramException) as error:
+            send_error_report("quote.render", RuntimeError(type(error).__name__))
+            bot.reply_to(message, "📑 Не удалось собрать цитату. Попробуйте меньше сообщений.")
+            return
+
+        try:
+            sticker = getattr(sent, "sticker", None)
+            document = getattr(sent, "document", None)
+            if sticker is not None:
+                number = _quote_sticker_id(sticker)
+                label = "стикера"
+            elif document is not None:
+                number = _quote_sticker_id(document, image_file_id=document.file_id)
+                label = "цитаты"
+            else:
+                number = None
+
+            if number is not None:
+                bot.reply_to(
+                    sent, f"🆔 ID {label}: <code>{number}</code>",
+                    parse_mode="HTML", message_thread_id=topic,
+                )
+        except (sqlite3.Error, OSError, telebot.apihelper.ApiTelegramException) as error:
+            send_error_report("quote.id", RuntimeError(type(error).__name__))
+        return
+
+    title, _, body = arg.partition("\n")
+    raw_rows = [line.split() for line in body.splitlines() if line.strip()]
+    slots = [part for row in raw_rows for part in row]
+    ids = [part for part in slots if part != "0"]
+    if (not title.strip() or len(title.strip()) > 100 or not ids or len(raw_rows) > 5
+            or any(len(row) > 5 for row in raw_rows) or len(ids) > 20
+            or any(not re.fullmatch(r"[1-9][0-9]{0,17}", part) for part in ids)):
+        bot.reply_to(
+            message, "📑 Формат: /qg Название, затем ID стикеров с новой строки. "
+            "0 — пустая ячейка. До 5 рядов по 5 ячеек, всего до 20 стикеров.",
+        )
+        return
+    assets = {}
+    missing = []
+    for value in dict.fromkeys(ids):
+        row = db_one("SELECT image_file_id FROM quote_stickers WHERE sticker_id=?", (int(value),))
+        image = _quote_download(row["image_file_id"]) if row else None
+        if image is None:
+            missing.append(value)
+        else:
+            assets[value] = image
+    if missing:
+        bot.reply_to(message, "📑 Не удалось получить изображение для ID: " + ", ".join(missing)
+                     + ". Проверьте их командой «Айди стикера».")
+        return
+    try:
+        data = render_group(title.strip(), [[None if value == "0" else assets[value] for value in row]
+                                            for row in raw_rows])
+        upload = io.BytesIO(data)
+        upload.name = "quotes.png"
+        sent = bot.send_document(int(message.chat.id), upload, message_thread_id=getattr(message, "message_thread_id", None))
+        remember_reply_pair_for_autodelete(sent, message)
+    except (ValueError, OSError, telebot.apihelper.ApiTelegramException) as error:
+        send_error_report("quote.group_render", RuntimeError(type(error).__name__))
+        bot.reply_to(message, "📑 Не удалось собрать группу цитат. Проверьте стикеры или уменьшите их количество.")
+
 # MAIN ROUTER
 @bot.message_handler(content_types=["text"])
 def text_router(message):
@@ -47384,6 +48469,14 @@ def text_router(message):
         ensure_creator_is_support()
 
         raw_text_for_parse = message.text or ""
+
+        direct = parse_message_as_command(raw_text_for_parse) if _quote_command_candidate(raw_text_for_parse) else None
+        if direct and direct.cmd == "sticker_id":
+            handle_quote_sticker_id(message)
+            return
+        if direct and direct.cmd in ("quote_create", "quote_group"):
+            handle_quote_commands(message, direct)
+            return
 
         if (
             message.chat.type == "private"
