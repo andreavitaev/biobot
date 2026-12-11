@@ -95,16 +95,16 @@ URL_BOT_VARIABLES = ""  # Ссылка на переменные бота
 URL_LAST_PATCH = ""  # Ссылка на последний пост-патч
 
 #        Миниатюры
-INLINE_THUMB_LAB_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/lab.png"
-INLINE_THUMB_BAL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/balance.png"
-INLINE_THUMB_CALC_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/calculate.png"
-INLINE_THUMB_CORP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/corp.png"
-INLINE_THUMB_INFECT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/infect.png"
-INLINE_THUMB_RP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/rp.png"
-INLINE_THUMB_DUEL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/duel.png"
-INLINE_THUMB_PROFILE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/profile.png"  
+INLINE_THUMB_LAB_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/lab.png?v=2"
+INLINE_THUMB_BAL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/balance.png?v=2"
+INLINE_THUMB_CALC_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/calculate.png?v=2"
+INLINE_THUMB_CORP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/corp.png?v=2"
+INLINE_THUMB_INFECT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/infect.png?v=2"
+INLINE_THUMB_RP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/rp.png?v=2"
+INLINE_THUMB_DUEL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/duel.png?v=2"
+INLINE_THUMB_PROFILE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/profile.png?v=2"  
 #        Запасная миниатюра / заглушка
-INLINE_THUMB_DEFAULT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/tech.works.png"
+INLINE_THUMB_DEFAULT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/tech.works.png?v=2"
 
 # PATHS / DB
 ONLINE_TTL_SECONDS = 60  # онлайн по последней активности с ботом
