@@ -41079,7 +41079,9 @@ def _duel_start_rematch_from_finished(duel_row, actor_id: int) -> tuple[bool, st
     if chat_id > 0 and len(_duel_dm_views("duel", int(duel_row["duel_id"]))) != 2:
         return False, "📑 Эта карточка дуэли уже неактивна."
 
-    if not is_lab_active(int(challenger_id)) or not is_lab_active(int(target_id)):
+    if stake_amount > 0 and (
+        not is_lab_active(challenger_id) or not is_lab_active(target_id)
+    ):
         return False, "📑 Один из участников ещё не создал лабораторию."
 
     if _duel_user_has_active_duel_in_chat(int(chat_id), int(challenger_id)) or _duel_user_has_outgoing_pending_invite_in_chat(int(chat_id), int(challenger_id)):
