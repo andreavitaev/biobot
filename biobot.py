@@ -102,7 +102,7 @@ INLINE_THUMB_CORP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/i
 INLINE_THUMB_INFECT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/infect.png"
 INLINE_THUMB_RP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/rp.png"
 INLINE_THUMB_DUEL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/duel.png"
-INLINE_THUMB_PROFILE_URL = ""  
+INLINE_THUMB_PROFILE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/profile.png"  
 #        Запасная миниатюра / заглушка
 INLINE_THUMB_DEFAULT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/tech.works.png"
 
