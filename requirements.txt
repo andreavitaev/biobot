@@ -1,3 +1,5 @@
 pyTelegramBotAPI
 tzdata
 Pillow>=11
+wordfreq
+pymorphy3
