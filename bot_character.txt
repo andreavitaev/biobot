@@ -47,6 +47,15 @@ video | BAACAgIAAyEFAATQFGFyAAEJeZZrIuoWJjDzWHrM33s-IDDQMz3yYAACi7YAAtcJGUkJaUMI
 
 
 [ответ]
+ключи | фембой | фурри | фембойчик | фурри фембойчик | фурри-фембойчик | фуррифембойчик | фурря
+text | UwU
+animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
+animation | CgACAgQAAxkBAAJ-HWsi9-k4lD284Yc7VNd4qwIUN03dAALjCgACUFm9UFM9qUBUCs5LPQQ
+animation | CgACAgQAAxkBAAJ-HGsi99W4NMR_G3AMiMQm6kS_pppAAAJCBgACqvB8UTyhuGNaBxsEPQQ
+animation | CgACAgQAAxkBAAJ-G2si99STS5svRo0agnqcQsuvEEfLAAKHCwAC-ZCcUHkH1QqzYrSAPQQ
+
+
+[ответ]
 ключи | пошел нахуй | пошел на хуй | иди нахуй | иди на хуй | нахуй иди | на хуй иди | пошел нах | иди нах | иди нахер | пошел нахер
 text | Твоё любимое место?
 text | Да пошёл ты. И без меня дорогу знаешь
@@ -105,7 +114,7 @@ animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9
 
 
 [ответ]
-ключи | сука | сукин сын | сын шлюхи | мразь | тварь | козел | урод | хуйло | залупа | лох | лошок | лошара | хуесос | гнида | тупорылое чмо | чмо | пуся | пусечка | хуйня
+ключи | сука | сукин сын | сын шлюхи | мразь | тварь | козел | урод | хуйло | залупа | лох | лошок | лошара | хуесос | гнида | тупорылое чмо | чмо | пуся | пуси | пусси | пусечка | хуйня
 sticker | CAACAgIAAyEFAATQFGFyAAEJX8lrH_ODhg83_YW3TUpnyoF-FWGyVQACDc8AAvFqYEmYDG_p9zC47T0E
 sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
 sticker | CAACAgIAAxkBAAJ96Gsi7ClL9vYwzMBYjsJEHgVfDlwhAALDmAACg31RSELkQ5nmVxQqPQQ
