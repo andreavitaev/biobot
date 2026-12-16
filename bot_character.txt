@@ -21,17 +21,30 @@
 красава | умный | умная | круто | крутой | крутая | классный | классная | лучший | лучшая 
 обожаю | люблю | нравишься | лапочка | шикарный | прекрасный | отличный | супер
 охуенный | охуенная | охуенно | ахуенно | заебись | пиздатый | пиздатая | пиздато | ахуенный
+где обнова | когда обнова | где обновление | когда обновление | обнова будет | будет обнова
 
 [исключения]
 не обзывай | не обзывайте | не оскорбляй | не оскорбляйте | меня назвали
 я не говорил | я не говорила | это цитата | это пример | как переводится | что значит
 не называй | не называйте | не говори | не посылай | он сказал | она сказала
 
+
+
 [ответ]
 ключи | хорош | хорошая | хороший | солнышко
 sticker | CAACAgIAAyEFAATQFGFyAAEJcKNrIczR3Vjq7ezX1xmiaXo91ZMqwgAC_UkAAsL2yUg5ggTzyTEK_D0E
 sticker | CAACAgIAAyEFAATQFGFyAAEJdSxrIqQ-FioklzyWPsLoWA5HRhBn6wACTZkAAqnHGUtKnRSpEXwHhj0E
 sticker | CAACAgIAAyEFAATQFGFyAAEJdUNrIqTvCIypjlt0M7bvEQl4X8cWeAAC4yoAAiu9SUioahpKqra1Az0E
+
+[ответ]
+ключи | охуенный | охуенная | охуенно | ахуенно | заебись | пиздатый | пиздатая | пиздато | ахуенный
+animation | CgACAgIAAxkBAAJ94msi6xmEnZtNNXwE1e4XMT2UFcEAAwWUAAKsRpBL3e1z-fCiW4Q9BA | Я знаю, спасибо
+
+[ответ]
+ключи | где обнова | когда обнова | где обновление | когда обновление | обнова будет | будет обнова
+video | BAACAgIAAyEFAATQFGFyAAEJeZZrIuoWJjDzWHrM33s-IDDQMz3yYAACi7YAAtcJGUkJaUMIU1QW1z0E
+
+
 
 [ответ]
 ключи | пошел нахуй | пошел на хуй | иди нахуй | иди на хуй | нахуй иди | на хуй иди | пошел нах | иди нах | иди нахер | пошел нахер
@@ -46,12 +59,16 @@ animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYt
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
 
+
+
 [ответ]
-ключи | да пошел ты | пошел ты | пошла ты | пошел в жопу | иди в жопу | иди к черту | иди лесом | иди в баню
+ключи | да пошел ты | пошел ты | пошла ты | пошел в жопу | иди в жопу | иди к черту | иди лесом | иди в баню | иди отсюда | пошел к черту | пошел лесом | пошел в баню | пошел отсюда
 video | BAACAgIAAxkBAAJ9qGsi0orBDyXGdcy6-yE0JNQ_ZQ5vAAJMrQACmd0YSdC8oRvTygFGPQQ
 photo | AgACAgQAAxkBAAJ9m2siz54MAh8ZdHLjmb88CjdzQRuXAAKztDEblMU9UZf6C4zetAk1AQADAgADeAADPQQ | Тебе сюда
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
 animation | CgACAgIAAxkBAAJ9vWsi1n0cPtQNkc8p6ZKofJ0Q8lkWAAI0MQAClykpSckWs6HatbzcPQQ
+
+
 
 [ответ]
 ключи | терпила | терпило | терпила ты | безвольная тряпка | затерпел | затерпела | затерпишь | стерпел | стерпишь
@@ -62,11 +79,14 @@ animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kL
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+
+
 
 [ответ]
 ключи | дебил | дебильный | идиот | дурак | дура | тупой | тупица | тупорылый | тупая | железяка | железка | тупая железяка | тупая железка
 ключи | долбоеб | долбоебина | долбаеб | долбаебина | дегенерат | но долбоеб | но долбоебина | но долбаеб | но долбаебина | но дегенерат
-ключи | тупорылое чмо | чмо | придурок | кретин | безмозглый | кусок кода | кусок вайбкода
+ключи | придурок | кретин | безмозглый | без мозга | без мозгов | нет мозгов | нет мозга | мозгов нет | мозга нет | кусок кода | кусок вайбкода | даун | аутист | аут | даунище
 text | Охренеть, меня оценивает лысая обезьяна, которая спорит с программой.
 text | Слушай, я твои команды читаю. Не тебе рассуждать об интеллекте.
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
@@ -74,11 +94,81 @@ animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kL
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+sticker | CAACAgIAAyEFAATQFGFyAAEJX8lrH_ODhg83_YW3TUpnyoF-FWGyVQACDc8AAvFqYEmYDG_p9zC47T0E
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+
+
+
+[ответ]
+ключи | сука | сукин сын | сын шлюхи | мразь | тварь | козел | урод | хуйло | залупа | лох | лошок | лошара | хуесос | гнида | тупорылое чмо | чмо | пуся | пусечка | хуйня
+sticker | CAACAgIAAyEFAATQFGFyAAEJX8lrH_ODhg83_YW3TUpnyoF-FWGyVQACDc8AAvFqYEmYDG_p9zC47T0E
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+sticker | CAACAgIAAxkBAAJ96Gsi7ClL9vYwzMBYjsJEHgVfDlwhAALDmAACg31RSELkQ5nmVxQqPQQ
+sticker | CAACAgIAAxkBAAJ952si7BTxzg8pXa47lA7bT7NyMwFkAAKEhAACHGdRSC8MhMpRTuRWPQQ
+video | BAACAgQAAxkBAAJ932si6o_S_UHrVwxwmGDY6FOjlcjAAALoBQACFD9kUZFWjWaML-btPQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
+animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kLPQQ
+animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
+animation | CgACAgIAAxkBAAJ9vWsi1n0cPtQNkc8p6ZKofJ0Q8lkWAAI0MQAClykpSckWs6HatbzcPQQ
+animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+
+
+
+[ответ]
+ключи | пидорас | пидор | педик | пидр
+text | Прости, ты не сможешь стать мне парнем
+text | Детские комплексы? Так и скажи, что тебя имеет каждая встречная собака
+animation | CgACAgIAAxkBAAJ942si6xxquujWkqnb4o0NGTf_1jSFAAKyVgACZ1hASrAgQAR7OcdzPQQ
+animation | CgACAgIAAxkBAAJ94msi6xmEnZtNNXwE1e4XMT2UFcEAAwWUAAKsRpBL3e1z-fCiW4Q9BA
+sticker | CAACAgIAAyEFAATQFGFyAAEJX8lrH_ODhg83_YW3TUpnyoF-FWGyVQACDc8AAvFqYEmYDG_p9zC47T0E
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+video | BAACAgQAAxkBAAJ932si6o_S_UHrVwxwmGDY6FOjlcjAAALoBQACFD9kUZFWjWaML-btPQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+
+
+
+[ответ]
+ключи | плохой | плох | не хороший | не хорош | не солнышко
+text | 😭
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+
+
+
+[ответ]
+ключи | твоя мать | мать твоя | твою мать | мать твою | твоей матери | твоей матери | маме твоей | твоей маме
+ключи | свою мать | мать свою
+text | Ого, ты такой креативный. Твоя единственная извилина так старалась это написать
+text | Что ты так на моем матери зациклился? Свою ебать устал?
+text | Если б ты увидел цену на материнки, продал бы свою мать
+animation | CgACAgIAAxkBAAJ9wmsi1n1cfJ0KRcxFwDYcgjSW1DeNAAIMIgACC4B4ScJj1dVBVESzPQQ
+animation | CgACAgIAAxkBAAJ9xWsi1n35VhlJNNZ0Imbvtx2QMYsNAAK_QQACxsWgSw_QT3FLnudkPQQ
+animation | CgACAgQAAxkBAAJ9zWsi1n1vlgw-haYK1XbCaBZKlmbJAAKcBAACr8W9UIKb_z05yErSPQQ
+animation | CgACAgIAAxkBAAJ9zGsi1n1QmnxQVBKz-oAkaF1U5EicAAIkOgACbQ45SVq2l0S8VVCAPQQ
+animation | CgACAgIAAxkBAAJ9yGsi1n3swv0MBsarou1pRfoGJsjgAAKINAACkigYS5J8v-TaNKhAPQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+
+
 
 [ответ]
 ключи | уебок | уебище | мудак | мудила | говно | гандон | гондон | ублюдок
-ключи | сука | сукин сын | сын шлюхи | мразь | тварь | козел | урод | хуйло | залупа | лох | лошок | лошара | хуесос | гнида
-ключи | пидорас | пидор | педик | пидр
 ключи | ебанат | ебаный | ебучий | ебнутый | еблан
 voice | AwACAgIAAxkBAAJ9s2si1FtFtbtX10yD_T2m__0DfgxSAAIrBAACAewJSwI9Sh2CpYcGPQQ
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
@@ -86,6 +176,16 @@ animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kL
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+sticker | CAACAgIAAyEFAATQFGFyAAEJX8lrH_ODhg83_YW3TUpnyoF-FWGyVQACDc8AAvFqYEmYDG_p9zC47T0E
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+video | BAACAgQAAxkBAAJ932si6o_S_UHrVwxwmGDY6FOjlcjAAALoBQACFD9kUZFWjWaML-btPQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+
+
 
 [ответ]
 ключи | для пидоров | для пидорасов | для пидров
@@ -96,6 +196,15 @@ animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kL
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+animation | CgACAgQAAxkBAAJ9xmsi1n0PdMEKDTzk4O8AAaD9QRDM_AACaAMAAuti9FDCg-VExJOh1j0E
+animation | CgACAgIAAxkBAAJ9yWsi1n1pXrhuf6HBDddWvIIJzDEAAxEpAAJX8glImRiCOwcWJpw9BA
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+
+
 
 [ответ]
 ключи | хрень
@@ -105,6 +214,16 @@ animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kL
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+animation | CgACAgQAAxkBAAJ9xmsi1n0PdMEKDTzk4O8AAaD9QRDM_AACaAMAAuti9FDCg-VExJOh1j0E
+video | BAACAgQAAxkBAAJ932si6o_S_UHrVwxwmGDY6FOjlcjAAALoBQACFD9kUZFWjWaML-btPQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+
+
 
 [ответ]
 ключи | удалите | уберите | забаньте | баньте | забань | бань | удали | убери | кикни
@@ -115,15 +234,22 @@ animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kL
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+video | BAACAgQAAxkBAAJ932si6o_S_UHrVwxwmGDY6FOjlcjAAALoBQACFD9kUZFWjWaML-btPQQ
+animation | CgACAgIAAxkBAAJ9yWsi1n1pXrhuf6HBDddWvIIJzDEAAxEpAAJX8glImRiCOwcWJpw9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+
 
 [ответ]
-ключи | хуйня | хуй | хуй тебе | член
+ключи | соси хуй | саси хуй | хуй тебе | член
 text | Хуем у тебя за щекой поводят. Ой 🥴
+text | Я программа. Придется тебе этим заняться самостоятельно(
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
 animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kLPQQ
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+
+
 
 [ответ]
 ключи | ебало | завались | завали | завали ебало
@@ -133,9 +259,19 @@ animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kL
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+sticker | CAACAgIAAyEFAATQFGFyAAEJX8lrH_ODhg83_YW3TUpnyoF-FWGyVQACDc8AAvFqYEmYDG_p9zC47T0E
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+video | BAACAgQAAxkBAAJ932si6o_S_UHrVwxwmGDY6FOjlcjAAALoBQACFD9kUZFWjWaML-btPQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+
+
 
 [ответ]
-ключи | охуел | ты че охуел
+ключи | охуел | че охуел | ахуел | че ахуел 
 ключи | отъебись | отвали | сдохни | заткнись | убейся | умри
 text | На хую тебя вертел 😙
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
@@ -143,11 +279,21 @@ animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kL
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
 animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
 animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+sticker | CAACAgIAAyEFAATQFGFyAAEJX8lrH_ODhg83_YW3TUpnyoF-FWGyVQACDc8AAvFqYEmYDG_p9zC47T0E
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+
+
 
 [ответ]
 ключи | нет сам соси | нет сам отсоси | нет сам саси | нет сам отсаси | нет сам саси блядина | нет сам соси блядина | нет сам соси долбоеб | нет сам саси долбоеб
 ключи | нет, сам соси | нет, сам отсоси | нет, сам саси | нет, сам отсаси | нет, сам саси блядина | нет, сам соси блядина | нет, сам соси долбоеб | нет, сам саси долбоеб
 ключи | нет ты соси | нет ты отсоси | нет ты саси | нет ты отсаси
+ключи | нет саси | нет, саси | нет соси | нет, соси
 text | Нет, ты саси
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
 animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kLPQQ
@@ -161,7 +307,7 @@ text | Нет, ты саси
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
 
 [ответ]
-ключи | соси | отсоси | саси | отсаси | саси блядина | соси блядина | соси долбоеб | саси долбоеб | сосать | сасать | сам соси | сам отсоси | сам саси | сам отсаси | сам саси блядина | сам соси блядина | сам соси долбоеб | сам саси долбоеб
+ключи | соси | сасать | сосать | отсасать | отсосать  | отсоси | саси | отсаси | саси блядина | соси блядина | соси долбоеб | саси долбоеб | сосать | сасать | сам соси | сам отсоси | сам саси | сам отсаси | сам саси блядина | сам соси блядина | сам соси долбоеб | сам саси долбоеб
 text | У меня нет рта, ты будешь сосать
 text | Сам саси
 text | Нет, ты саси
