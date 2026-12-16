@@ -15838,7 +15838,7 @@ def render_settings_text(user_id: int, current_chat_id: int = 0) -> str:
         lines.extend(["",f"Статус: {h(agent_status_settings_label(uid))}"])
 
     if current_chat_id in (0,uid):
-        lines.extend(["","АВТОМАТИЗАЦИЯ",*_bw_personal_lines(uid)])
+        lines.extend(["","АВТОМАТИЗАЦИЯ:",*_bw_personal_lines(uid)])
     lines.extend([
         "",
         "УВЕДОМЛЕНИЯ:",
