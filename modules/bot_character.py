@@ -1,10 +1,10 @@
 """Характер BioWar. Подключается через register, без второго обработчика Telegram."""
-from functools import lru_cache
 import os
-import random
 import re
+import random
 import threading
 import unicodedata
+from functools import lru_cache
 
 # ==== ==== ХАРАКТЕР БОТА ==== ====
 
@@ -331,7 +331,7 @@ class BotCharacter:
             entry = variants[0]
             if any(tag in entry.tag for tag in ("Name", "Surn", "Patr")):
                 return "", "NAME"
-            pos = entry.tag.POS
+            pos = str(entry.tag.POS or "")
             if pos in ("NOUN", "ADJF", "ADJS"):
                 return entry.normal_form.casefold().replace("ё", "е"), pos
             return "", pos or ""
