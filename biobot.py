@@ -10,7 +10,9 @@ import heapq
 import shutil
 import base64
 import random
+import atexit
 import zipfile
+import logging
 import sqlite3
 import hashlib
 import calendar
@@ -1287,6 +1289,313 @@ DB_LOCK = threading.RLock()
 # BOT threaded
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML", threaded=True, num_threads=8)
 
+# ==== ТЕРМИНАЛ И ОШИБКИ ====
+# Берём методы до обёрток статистики, автоудаления и премиум-эмодзи.
+_TERM_CONSOLE = sys.stdout
+_term_message = bot.send_message
+_term_document = bot.send_document
+_TERM_LOCK = threading.RLock()
+_TERM_PARTS = {}
+_TERM_STOP = threading.Event()
+_TERM_TRACE = "Traceback (most recent call last)"
+_TERM_PATH = os.path.join(DATA_DIR, "terminal_outbox.sqlite3")
+_TERM_DB = None
+
+def _term_db():
+    global _TERM_DB
+    if _TERM_DB is None:
+        db = sqlite3.connect(_TERM_PATH, timeout=1, check_same_thread=False)
+        try:
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS pending(
+                    id INTEGER PRIMARY KEY, stamp TEXT, body TEXT,
+                    error INTEGER, doc INTEGER, targets TEXT,
+                    due REAL DEFAULT 0
+                )
+            """)
+        except Exception:
+            db.close()
+            raise
+        _TERM_DB = db
+    return _TERM_DB
+
+def _term_clean(text):
+    text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", str(text))
+    quoted = urllib.parse.quote(BOT_TOKEN, safe="")
+    for token in (BOT_TOKEN, quoted, quoted.replace("%3A", "%3a")):
+        if token:
+            text = text.replace(token, "[BOT_TOKEN]")
+    text = re.sub(r"(?i)\d{5,16}(?::|%3a)[a-z0-9_-]{20,}", "[BOT_TOKEN]", text)
+    text = re.sub(
+        r"""(?i)(\b(?:bot_token|telegram_bot_token|token|api[_-]?key|access_token|"""
+        r"""refresh_token|client_secret|password|passwd|authorization|cookie)\b"""
+        r"""["']?[ \t]*[:=][ \t]*)(?:"[^"\n]*"|'[^'\n]*'|(?:bearer +|basic +)?[^\s,;&}\]]+)""",
+        r"\1[СКРЫТО]", text
+    )
+    return text.replace("\x00", "\ufffd").encode("utf-8", "replace").decode().rstrip("\r\n")
+
+def _term_put(text, error=False, doc=False):
+    text = _term_clean(text)
+    if not text.strip():
+        return
+    trace = _TERM_TRACE in text
+    error = bool(error or trace)
+    doc = bool(doc or trace or len(text) > 3000 or len(text.encode("utf-16-le")) > 6000)
+    stamp = datetime.now(timezone(timedelta(hours=3))).strftime("%Y%m%d_%H%M%S_%f")
+    with _TERM_LOCK:
+        try:
+            with _term_db() as db:
+                db.executemany(
+                    "INSERT INTO pending(stamp,body,error,doc) VALUES (?,?,?,?)",
+                    ((stamp, text[i:i+4_000_000], error, doc)
+                     for i in range(0, len(text), 4_000_000))
+                )
+        except (OSError, sqlite3.Error):
+            try:
+                path = os.path.join(DATA_DIR, "terminal_unsent.log")
+                with open(path, "a", encoding="utf-8") as log:
+                    log.write(f"[{stamp}] error={int(error)}\n{text}\n\n")
+            except OSError:
+                pass
+
+def _term_flush(key=None, *, force=False):
+    with _TERM_LOCK:
+        now = time.monotonic()
+        for k in ([key] if key is not None else list(_TERM_PARTS)):
+            if k not in _TERM_PARTS:
+                continue
+            text, error, when = _TERM_PARTS[k]
+            if force or now - when >= 0.35:
+                del _TERM_PARTS[k]
+                _term_put(text, error)
+
+class _TerminalStream(io.TextIOBase):
+    encoding = "utf-8"
+    errors = "replace"
+
+    def __init__(self, error=False):
+        super().__init__()
+        self.error = error
+
+    def writable(self):
+        return True
+
+    def write(self, text):
+        thread = threading.current_thread()
+        if not text or thread is _TERM_WORKER:
+            return len(text)
+        key = (self, thread)
+        with _TERM_LOCK:
+            error = self.error or sys.exc_info()[1] is not None
+            old, previous_error, _ = _TERM_PARTS.get(key, ("", error, 0))
+            if previous_error != error:
+                _term_flush(key, force=True)
+                old = ""
+            body = old + text
+            _TERM_PARTS[key] = (body, error, time.monotonic())
+            if body.endswith("\n") and _TERM_TRACE not in body:
+                _term_flush(key, force=True)
+        return len(text)
+
+    def flush(self):
+        _term_flush((self, threading.current_thread()), force=True)
+
+class _TerminalLog(logging.Handler):
+    def emit(self, record):
+        if threading.current_thread() is _TERM_WORKER:
+            return
+        if getattr(record, "_bw_sent_to_terminal", False):
+            return
+        record._bw_sent_to_terminal = True
+        try:
+            text = self.format(record)
+        except Exception:
+            text = str(record.msg)
+        _term_put(text, record.levelno >= logging.ERROR or bool(record.exc_info))
+
+def send_error_report(context: str, exc: Exception | None = None) -> None:
+    if threading.current_thread() is _TERM_WORKER:
+        return
+    if exc is None:
+        exc = sys.exc_info()[1]
+    if isinstance(exc, BaseException):
+        details = "".join(traceback.format_exception(exc))
+        try:
+            exc._bw_reported = True  # Защита от дубля при повторном raise.
+        except Exception:
+            pass
+    elif exc is None:
+        details = "".join(traceback.format_stack(limit=40)[:-1])
+    else:
+        details = str(exc)
+    now = datetime.now(timezone(timedelta(hours=3))).strftime("%Y-%m-%d %H:%M:%S МСК")
+    _term_put(f"[{now}] {context}\n\n{details}", error=True, doc=True)
+
+def _term_fatal(kind, exc, tb, context="Необработанная ошибка"):
+    if kind is SystemExit or getattr(exc, "_bw_reported", False):
+        return
+    details = "".join(traceback.format_exception(kind, exc, tb))
+    _term_put(f"{context}\n\n{details}", error=True, doc=True)
+
+def _term_thread_error(args):
+    name = getattr(args.thread, "name", "thread")
+    _term_fatal(args.exc_type, args.exc_value, args.exc_traceback, f"Поток {name}")
+
+def _term_deliver(uid, row_id, stamp, text, error, doc):
+    if not doc:
+        markup = (
+            '<pre><code class="language-terminal">'
+            + html_lib.escape(text, quote=False) + '</code></pre>'
+        )
+        try:
+            return _term_message(
+                uid, markup, parse_mode="HTML", disable_notification=True, timeout=15
+            )
+        except Exception as exc:
+            reason = str(exc).casefold()
+            if getattr(exc, "error_code", None) != 400 or not any(
+                part in reason for part in ("parse entities", "too long", "parse message text")
+            ):
+                raise
+    with io.BytesIO(text.encode("utf-8")) as file:
+        prefix = "error" if error else "terminal"
+        file.name = f"{prefix}_{stamp}_{row_id}.txt"
+        return _term_document(
+            uid, file, caption="Журнал ошибок" if error else "Запись терминала",
+            disable_notification=True, timeout=40
+        )
+
+def _term_save_targets(row_id, targets, delay=0):
+    with _TERM_LOCK, _term_db() as db:
+        if targets:
+            db.execute(
+                "UPDATE pending SET targets=?, due=? WHERE id=?",
+                (json.dumps(targets), time.time() + delay, row_id)
+            )
+        else:
+            db.execute("DELETE FROM pending WHERE id=?", (row_id,))
+
+def _term_next():
+    with _TERM_LOCK:
+        if _TERM_DB is None and not os.path.exists(_TERM_PATH):
+            return None
+        return _term_db().execute(
+            "SELECT id,stamp,body,error,doc,targets FROM pending "
+            "WHERE due<=? ORDER BY id LIMIT 1", (time.time(),)
+        ).fetchone()
+
+_TERM_PAUSED_UNTIL = {}
+
+def _term_send_row(row):
+    row_id, stamp, body, error, doc, saved = row
+    creator = int(get_current_creator_id())
+    allowed = {creator}
+    if error:
+        allowed.update(int(r["user_id"]) for r in get_bot_owners())
+    if saved is None or not error:
+        targets = [creator] + sorted(allowed - {creator})
+    else:
+        targets = json.loads(saved)
+    targets = [uid for uid in targets if uid > 0 and uid in allowed]
+    _term_save_targets(row_id, targets)
+
+    retry_at = []
+    for uid in targets.copy():
+        if _TERM_STOP.is_set():
+            return
+        if not (is_creator(uid) or (error and is_owner(uid))):
+            targets.remove(uid)
+            _term_save_targets(row_id, targets)
+            continue
+        pause = _TERM_PAUSED_UNTIL.get(uid, 0)
+        if pause > time.time():
+            retry_at.append(pause)
+            continue
+        try:
+            if not _term_deliver(uid, row_id, stamp, body, error, doc):
+                raise RuntimeError("Нет подтверждения доставки")
+        except Exception as exc:
+            code = getattr(exc, "error_code", 0)
+            delay = _telegram_retry_after(exc)
+            if code == 403:
+                delay = max(delay, 3600)
+            elif code == 429:
+                delay = (delay or 60) + 1
+            else:
+                delay = max(15, delay + 1)
+            pause = time.time() + delay
+            if code in (403, 429):
+                _TERM_PAUSED_UNTIL[uid] = pause
+            retry_at.append(pause)
+            continue
+        targets.remove(uid)
+        _term_save_targets(row_id, targets)
+    if targets:
+        _term_save_targets(row_id, targets, max(1, min(retry_at) - time.time()))
+
+def _term_run():
+    while not _TERM_STOP.wait(0.2):
+        try:
+            _term_flush()
+            row = _term_next()
+            if row is not None:
+                _term_send_row(row)
+                _TERM_STOP.wait(0.85)
+        except Exception:
+            # Запись осталась в очереди. Не создаём ошибку об отправке ошибки.
+            _TERM_STOP.wait(5)
+
+_TERM_WORKER = threading.Thread(target=_term_run, name="BioWarTerminal", daemon=True)
+
+def _term_finish():
+    _term_flush(force=True)
+    deadline = time.monotonic() + 2.5
+    try:
+        while _TERM_WORKER.is_alive() and time.monotonic() < deadline:
+            if _term_next() is None:
+                break
+            time.sleep(0.05)
+    except (OSError, sqlite3.Error):
+        pass
+    finally:
+        _TERM_STOP.set()
+
+def _term_install():
+    root = logging.getLogger()
+    logger_list = [root, *list(logging.root.manager.loggerDict.values())]
+    original = (sys.stdout, sys.stderr, sys.__stdout__, sys.__stderr__)
+    for logger in logger_list:
+        if not isinstance(logger, logging.Logger):
+            continue
+        for old in list(logger.handlers):
+            if not isinstance(old, logging.StreamHandler) or isinstance(old, logging.FileHandler):
+                continue
+            if not any(old.stream is stream for stream in original if stream is not None):
+                continue
+            handler = _TerminalLog()
+            handler.setFormatter(old.formatter)
+            handler.setLevel(old.level)
+            for flt in old.filters:
+                handler.addFilter(flt)
+            logger.removeHandler(old)
+            logger.addHandler(handler)
+    if not any(isinstance(h, _TerminalLog) for h in root.handlers):
+        handler = _TerminalLog()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        root.addHandler(handler)
+    if root.level == logging.WARNING:
+        root.setLevel(logging.INFO)
+    logging.captureWarnings(True)
+    sys.stdout = _TerminalStream()
+    sys.stderr = _TerminalStream(error=True)
+    sys.excepthook = _term_fatal
+    threading.excepthook = _term_thread_error
+    atexit.register(_term_finish)
+
+if __name__ == "__main__":
+    _term_install()
+
 _ORIG_BOT_CALLBACK_QUERY_HANDLER = bot.callback_query_handler
 
 def _mark_inline_group_keyboard(markup):
@@ -1544,10 +1853,7 @@ def refresh_bot_identity():
     except Exception:
         return False
 
-# Коды ошибок файлы.txt (анти-спам файлами)
-_ERROR_REPORT_LAST: Dict[str, int] = {}
-ERROR_REPORT_COOLDOWN_SEC = 60
-
+# Коды ошибок
 def _service_notify_user_ids() -> List[int]:
     ids: List[int] = []
     seen = set()
@@ -1986,21 +2292,6 @@ def _send_media_to_report_recipients(
 
     return ok
 
-def _send_document_to_service_recipients(payload: bytes, filename: str, caption: str = "") -> bool:
-    ok = False
-    raw = payload if isinstance(payload, (bytes, bytearray)) else bytes(str(payload or ""), "utf-8", errors="replace")
-
-    for uid in _service_notify_user_ids():
-        try:
-            bio = io.BytesIO(raw)
-            bio.name = str(filename or "service_report.txt")
-            bot.send_document(int(uid), bio, caption=caption or None)
-            ok = True
-        except Exception:
-            pass
-
-    return ok
-
 def _send_message_to_service_recipients(text: str, *, parse_mode: str = "HTML", disable_web_page_preview: bool = True) -> bool:
     ok = False
     for uid in _service_notify_user_ids():
@@ -2015,61 +2306,6 @@ def _send_message_to_service_recipients(text: str, *, parse_mode: str = "HTML", 
         except Exception:
             pass
     return ok
-
-def send_error_report(context: str, exc: Exception | None = None) -> None:
-    try:
-        now = int(time.time())
-        prev = int(_ERROR_REPORT_LAST.get(context, 0) or 0)
-        if (now - prev) < ERROR_REPORT_COOLDOWN_SEC:
-            return
-        _ERROR_REPORT_LAST[context] = now
-
-        if exc is None:
-            tb = traceback.format_exc()
-            if not tb or tb.strip() == "NoneType: None":
-                tb = "".join(traceback.format_stack(limit=40))
-        else:
-            tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
-
-        ts = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now))
-        payload = f"[{ts}] {context}\n\n{tb}".encode("utf-8", errors="replace")
-
-        _send_document_to_service_recipients(
-            payload,
-            f"bot_error_{now}.txt",
-            caption=f"Ошибка бота: {context}"
-        )
-    except Exception:
-        pass
-
-def _thread_excepthook(args):
-    try:
-        now = int(time.time())
-        text = "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
-        _send_document_to_service_recipients(
-            text.encode("utf-8", errors="replace"),
-            f"thread_error_{now}.txt",
-            caption=f"Поток: {getattr(args.thread, 'name', 'thread')}"
-        )
-    except Exception:
-        pass
-    
-threading.excepthook = _thread_excepthook
-
-def _sys_excepthook(exc_type, exc_value, exc_tb):
-    try:
-        now = int(time.time())
-        text = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
-        _send_document_to_service_recipients(
-            text.encode("utf-8", errors="replace"),
-            f"fatal_error_{now}.txt",
-            caption="Необработанная ошибка"
-        )
-    except Exception:
-        pass
-    sys.__excepthook__(exc_type, exc_value, exc_tb)
-
-sys.excepthook = _sys_excepthook
 
 # UTILS
 def h(text: str) -> str:
@@ -2917,16 +3153,45 @@ def _stats_track_send(send):
         try:
             result = send(*args, **kwargs)
         except telebot.apihelper.ApiTelegramException as exc:
-            _record_deactivated_user(kwargs.get("chat_id", args[0] if args else None), exc)
+            _record_deactivated_user(
+                kwargs.get("chat_id", args[0] if args else None),
+                exc
+            )
             raise
-        try:
-            for message in result if isinstance(result, (tuple, list)) else (result,):
-                if getattr(getattr(message, "chat", None), "type", None) == "channel":
+
+        messages = (
+            result if isinstance(result, (tuple, list))
+            else (result,)
+        )
+
+        for message in messages:
+            if message is None:
+                continue
+
+            try:
+                chat = getattr(message, "chat", None)
+
+                if getattr(chat, "type", None) == "channel":
                     _note_own_patch(message)
+                else:
+                    remember_bot_message_for_autodelete(message)
+
+            except Exception as exc:
+                print(
+                    f"[autodelete] Ошибка регистрации отправки: "
+                    f"{type(exc).__name__}"
+                )
+
+            try:
                 _stats_record_message(message)
-        except Exception as error:
-            print(f"[message_stats] Ошибка учёта отправки: {error}")
+            except Exception as exc:
+                print(
+                    f"[message_stats] Ошибка учёта отправки: "
+                    f"{type(exc).__name__}"
+                )
+
         return result
+
     return wrapped
 
 _stats_original_delete = bot.delete_message
@@ -2951,10 +3216,22 @@ def _stats_delete_message(chat_id, message_id, *args, **kwargs):
 
 bot.delete_message = _stats_delete_message
 for _stats_method in (
-    "send_message", "send_photo", "send_video", "send_document",
-    "send_audio", "send_voice", "send_video_note", "send_animation", "send_media_group",
+    "send_message",
+    "send_photo",
+    "send_video",
+    "send_document",
+    "send_audio",
+    "send_voice",
+    "send_video_note",
+    "send_animation",
+    "send_sticker",
+    "send_media_group",
 ):
-    setattr(bot, _stats_method, _stats_track_send(getattr(bot, _stats_method)))
+    setattr(
+        bot,
+        _stats_method,
+        _stats_track_send(getattr(bot, _stats_method))
+    )
 
 _REAL_BOT_SEND_MESSAGE = bot.send_message
 _REAL_BOT_REPLY_TO = bot.reply_to
@@ -3083,7 +3360,7 @@ def _try_send_rp_result_to_pm_users(
                 parse_mode="HTML",
                 disable_web_page_preview=True
             )
-            remember_bot_message_for_autodelete(msg)
+            remember_bot_message_for_autodelete(msg, refresh=True)
             delivered = True
         except Exception:
             pass
@@ -27899,7 +28176,7 @@ PING_REPLY_MAP = {
 def _bw_switch(chat_id,feature):
     row = db_one("SELECT value FROM bot_runtime_settings WHERE key=?",
                  (f"{feature}:{int(chat_id)}",))
-    return str(row[0])=="1" if row else feature in ("bot_phrases", "layout_commands")
+    return str(row[0]) == "1" if row else feature == "layout_commands"
 
 def _bw_live_sender(message):
     u = getattr(message, "from_user", None)
@@ -27923,6 +28200,7 @@ def _bw_load_character():
             parse_rp=_parse_rp_message,
             strip_prefix=strip_bio_prefix,
             phrases_on=lambda cid: _bw_switch(cid, "bot_phrases"),
+            get_morph=lambda: _bw_lang_tools()[1],
             blocked=lambda uid: is_bot_banned(uid) or _account_deleted(uid),
             escape=h,
             report=send_error_report,
@@ -31375,14 +31653,38 @@ def _is_text_command_message_for_autodelete(message) -> bool:
 
     return False
 
-def remember_bot_message_for_autodelete(msg):
+def remember_bot_message_for_autodelete(msg, *, refresh=False):
+    chat = getattr(msg, "chat", None)
+
+    if getattr(chat, "type", None) not in (
+        "private", "group", "supergroup"
+    ):
+        return
+
+    if not refresh and getattr(msg, "_bw_cleanup_seen", False):
+        return
+
+    try:
+        _schedule_autodelete_message(
+            chat.id,
+            msg.message_id,
+            "bot"
+        )
+        msg._bw_cleanup_seen = True
+
+    except Exception as exc:
+        print(
+            f"[autodelete] Ошибка постановки в очередь: "
+            f"{type(exc).__name__}"
+        )
+
     try:
         _quote_remember_dm(msg)
-        chat = getattr(msg, "chat", None)
-        if getattr(chat, "type", None) in ("private", "group", "supergroup"):
-            _schedule_autodelete_message(chat.id, msg.message_id, "bot")
-    except Exception:
-        pass
+    except Exception as exc:
+        print(
+            f"[autodelete] Ошибка сохранения сообщения: "
+            f"{type(exc).__name__}"
+        )
 
 def remember_user_trigger_message_for_autodelete(message):
     try:
@@ -31484,11 +31786,18 @@ def autodelete_refresh_inline_button_message(cq):
     try:
         msg = getattr(cq, "message", None)
         if msg and _message_has_inline_buttons(msg):
-            remember_bot_message_for_autodelete(msg)
+            remember_bot_message_for_autodelete(msg, refresh=True)
     except Exception:
         pass
 
+_AUTODELETE_PAUSE_UNTIL = 0.0
+
 def run_chat_autodelete_once(chat_id: Optional[int] = None):
+    global _AUTODELETE_PAUSE_UNTIL
+
+    if time.monotonic() < _AUTODELETE_PAUSE_UNTIL:
+        return
+
     now = int(now_ts())
     settings_sql = "SELECT chat_id FROM chat_auto_delete WHERE ttl_seconds>0"
     if chat_id is None:
@@ -31521,12 +31830,70 @@ def run_chat_autodelete_once(chat_id: Optional[int] = None):
                         continue
                 except Exception:
                     pass
+                if time.monotonic() < _AUTODELETE_PAUSE_UNTIL:
+                    return
+
                 try:
-                    bot.delete_message(cid, mid)
-                except Exception:
-                    pass
-                finally:
-                    db_exec("DELETE FROM bot_sent_messages WHERE chat_id=? AND message_id=?", (cid, mid), commit=True)
+                    if not bot.delete_message(cid, mid):
+                        continue
+
+                except Exception as exc:
+                    code = (
+                        getattr(exc, "error_code", None)
+                        or getattr(
+                            getattr(exc, "result", None),
+                            "status_code",
+                            0
+                        )
+                        or 0
+                    )
+
+                    detail = str(exc).lower()
+                    delay = _telegram_retry_after(exc)
+
+                    # Ограничение частоты запросов Telegram.
+                    if (
+                        delay
+                        or code == 429
+                        or "too many requests" in detail
+                    ):
+                        _AUTODELETE_PAUSE_UNTIL = (
+                            time.monotonic() + (delay or 60) + 1
+                        )
+                        return
+
+                    # Временная ошибка соединения или сервера.
+                    if (
+                        _is_transient_telegram_network_error(exc)
+                        or code in (500, 502, 503, 504)
+                    ):
+                        return
+
+                    # Сообщение уже удалено.
+                    if "message to delete not found" in detail:
+                        _stats_mark_message_deleted(cid, mid)
+
+                    # Telegram отклонил удаление.
+                    elif code in (400, 403):
+                        print(
+                            f"[autodelete] Telegram {code}, "
+                            f"чат {cid}, сообщение {mid}"
+                        )
+
+                    # Неизвестная ошибка. Оставляем в очереди.
+                    else:
+                        print(
+                            f"[autodelete] {type(exc).__name__}, "
+                            f"чат {cid}, сообщение {mid}"
+                        )
+                        continue
+
+                db_exec(
+                    "DELETE FROM bot_sent_messages "
+                    "WHERE chat_id=? AND message_id=?",
+                    (cid, mid),
+                    commit=True
+                )
 
 # АСУ — АНТИСПАМ УПОМИНАНИЙ
 _ASU_QUIET_SECONDS = 5
@@ -51828,6 +52195,7 @@ if __name__ == "__main__":
     except Exception as e:
         send_error_report("_maybe_promote_unavailable_creator_startup", e)
 
+    _TERM_WORKER.start()
     refresh_bot_identity()
     refresh_owner_premium()
     install_activity_tracking_hook()
@@ -51839,7 +52207,10 @@ if __name__ == "__main__":
     threading.Thread(target=_inline_thumbnail_daemon, daemon=True).start()
     if not _GUEST_INFECTION_SUPPORTED:
         print("[guest] Для гостевых команд требуется pyTelegramBotAPI 4.34.0 или новее.")
-    print(f"@{BOT_USERNAME or 'unknown'} started...")
+
+    if _TERM_CONSOLE is not None:
+        print(f"@{BOT_USERNAME or 'unknown'} started...", file=_TERM_CONSOLE, flush=True)
+
     while True:
         try:
             if not BOT_USERNAME:
