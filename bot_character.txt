@@ -237,7 +237,7 @@ animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVM
 
 
 [ответ]
-ключи | удалите | уберите | забаньте | баньте | забань | бань | удали | убери | кикни
+ключи | удалите | уберите | забаньте | баньте | забань | бань | удали | убери | кикни | 
 text | 😇
 voice | AwACAgIAAxkBAAJ9tmsi1M_3ppJSzju5d3EiUiL1ZB-2AAJ1AAPXM-lIxMP2TJUsHew9BA
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
@@ -263,8 +263,28 @@ animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQ
 
 
 [ответ]
-ключи | ебало | завались | завали | завали ебало | ебало офф | ебало оф | ебало завали
+ключи | ебало | завали ебало | ебало офф | ебало оф | ебало завали
 text | А своим ебалом хуи ловить перестанешь? 🥴
+animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
+animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kLPQQ
+animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
+animation | CgACAgQAAxkBAAJ9ymsi1n1P0MvWknwEL-AdR-PIK7FCAAIkBQACGtEcUeUwuJC2ZDycPQQ
+animation | CgACAgIAAxkBAAJ9vmsi1n069K4nw4b6PnBzc0dB8sMUAAIWSAACwqAZSyaJYDe1mydQPQQ
+sticker | CAACAgIAAyEFAATQFGFyAAEJX8lrH_ODhg83_YW3TUpnyoF-FWGyVQACDc8AAvFqYEmYDG_p9zC47T0E
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+video | BAACAgQAAxkBAAJ932si6o_S_UHrVwxwmGDY6FOjlcjAAALoBQACFD9kUZFWjWaML-btPQQ
+animation | CgACAgQAAxkBAAJ95Wsi6ygaTXJUkUshtpl8XPNuUVhFAAJNAwAC-y_NUs4jGJLrAAHdfj0E
+animation | CgACAgIAAxkBAAJ95Gsi6x6izaHOtNW6cmglT8et0pUjAAKDPAAC8L3ASTIjIvO3XewFPQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9BA
+
+
+[ответ]
+ключи | отъебись | сьебался | сьебал | съебался | съебал | съебись | сьебись | съеби | сьеби | отвали | заткнись | завались | завали
+text | Уже? Ты так быстро сдался?)
+text | Не, не хочу
+animation | CgACAgIAAxkBAAJ-yWslZqq9HofaSbn87CfOsVuTIcdbAAIndgACiNtxS-caGlj4JX9cPQQ
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
 animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kLPQQ
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
@@ -282,9 +302,20 @@ animation | CgACAgQAAxkBAAJ9xGsi1n3Y0VPlSDdAEnr_VhoGhHYAA68GAAK7c01SE1CFvmV0XMY9
 
 
 [ответ]
+ключи | убейся | умри | убью | уебу | разъебу | сдохни | уеби | уебись
+text | Какие мы злые, утю-тю 😉
+text | Я бессмертен, кусок мяса 🤖
+animation | CgACAgIAAxkBAAJ-yWslZqq9HofaSbn87CfOsVuTIcdbAAIndgACiNtxS-caGlj4JX9cPQQ
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+sticker | CAACAgIAAxkBAAJ-FWsi8uyzCsLzoj28KxYQQlZO95nNAAKThQACUAVQSHCuCPyFqJ_-PQQ
+animation | CgACAgQAAyEFAATQFGFyAAEJXklrH7rMS4qtCITI9X2kAAGuvoqPDKwAAi4LAAKdrZ1Q4LndyN_7x_I9BA
+animation | CgACAgQAAxkBAAJ93msi6geLCDmS8FYlkxab3SYVsfjQAAKGCgACmWYVUVtMaGEO3gVMPQQ
+
+
+
+[ответ]
 ключи | охуел | че охуел | ахуел | че ахуел 
-ключи | отъебись | отвали | сдохни | заткнись | убейся | умри
-text | На хую тебя вертел 😙
+text | На транзисторе тебя вертел 😙
 animation | CgACAgIAAxkBAAJ9uWsi1Ucfra9lGAHQ5CNEqvRtvfsmAAKJFgACP0dpSjpKZhpPTrqrPQQ
 animation | CgACAgIAAxkBAAJ9umsi1n3_EnMIhCtQjlD1W9frrxdJAAIxMgACGg2ASRFxJzPsa_kLPQQ
 animation | CgACAgQAAxkBAAJ9u2si1n1iWy_sbjFJLqnWI9PKCrQbAALZBwACiZgdUWT2MRQuNsYtPQQ
