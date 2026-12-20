@@ -2386,9 +2386,9 @@ def bot_name_zalgo_allowed(text: str) -> bool:
     if _BOT_SETTINGS["zalgo"] == "1":
         return True
     marks = 0
-    ## NFC сохраняет обычные составные буквы, включая й, ё и диакритику.
+    # NFC сохраняет обычные составные буквы, включая й, ё и диакритику.
     for char in unicodedata.normalize("NFC", str(text or "")):
-        ## Селекторы представления эмодзи не являются Zalgo.
+        # Селекторы представления эмодзи не являются Zalgo.
         if 0xFE00 <= ord(char) <= 0xFE0F or 0xE0100 <= ord(char) <= 0xE01EF:
             continue
         if unicodedata.category(char) in ("Mn", "Me"):
@@ -2416,7 +2416,7 @@ def premium_emoji_enabled() -> bool:
     )
 
 def refresh_owner_premium(tg_user=None):
-    ## Владелец BotFather — постоянный CREATOR_ID, не сменяемая роль.
+    # Владелец BotFather — постоянный CREATOR_ID, не сменяемая роль.
     if tg_user is not None:
         if int(getattr(tg_user, "id", 0) or 0) != int(CREATOR_ID):
             return
@@ -2487,7 +2487,7 @@ def refresh_owner_premium(tg_user=None):
                 continue
             premium = bool(getattr(user, "is_premium", False))
         except Exception:
-            ## Ошибка запроса не означает, что Premium закончился.
+            # Ошибка запроса не означает, что Premium закончился.
             continue
 
         with _PREMIUM_OWNER_LOCK:
@@ -2512,22 +2512,22 @@ PREMIUM_EMOJI_IDS: Dict[str, str] = {
     "💢": "5452001081468922151",
     "🩻": "5451915461295876382",
     "🌡️": "5470049770997292425",    
-    "🚨": "5197414236413786044", #изм
+    "🚨": "5197414236413786044",
     "🎯": "5447213996820168272",
-    "🦠": "5433656554593196791", #изм
+    "🦠": "5433656554593196791", 
     "☠️": "5370842086658546991",
     "🧿": "5348470396582665977",
-    "🛡️": "5458795221515021038", #изм
+    "🛡️": "5458795221515021038",
     "⚗️": "5262680005393025261",
     "💉": "5472317878801800869",
     "🧪": "5411512278740640309",
     "🧫": "5280706833537865059",
     "📟": "5195361551283942795",
-    "🛰️": "5258450231405595367", #изм
+    "🛰️": "5258450231405595367",
     "🤖": "5355051922862653659",
     "🧮": "5190741648237161191",
     "⏱️": "5258258882022612173",
-    "⛑️": "5454371323595744068", #изм
+    "⛑️": "5454371323595744068",
     "🏷️": "5255806717689631058",
     "🔖": "5449438115569607754",
     "✉️": "5447607759421863856",
@@ -2554,7 +2554,7 @@ PREMIUM_EMOJI_IDS: Dict[str, str] = {
     "🤧": "5370880659759831851",
     "🤒": "5373262021556967911",
     "🕵️‍♂️": "",
-    "👨‍🔬": "5224446275243517309", #изм
+    "👨‍🔬": "5224446275243517309",
     "👮": "",
     "🥷": "5195316351048121745",
     "👨‍⚕️": "",
@@ -2581,7 +2581,7 @@ PREMIUM_EMOJI_IDS: Dict[str, str] = {
     "🔡": "5764779661028495989",
 }
 _RAW_INLINE_KEYBOARD_BUTTON = InlineKeyboardButton
-PREMIUM_BUTTON_EMPTY_TEXT = "\u3164"  ## невидимый, но не пустой текст для Telegram-кнопок
+PREMIUM_BUTTON_EMPTY_TEXT = "\u3164"  # невидимый, но не пустой текст для Telegram-кнопок
 
 def _strip_emoji_variation_selectors(s: str) -> str:
     return str(s or "").replace("\ufe0f", "").replace("\ufe0e", "")
@@ -2851,7 +2851,7 @@ def now_ts() -> int:
 
 _INVISIBLE_RE = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff]")
 
-_BLANK_LIKE_CHARS = { ## Частые "пустые" символы, которыми делают визуально пустое имя
+_BLANK_LIKE_CHARS = { # Частые "пустые" символы, которыми делают визуально пустое имя
     "\u3164",  #         HANGUL FILLER
     "\u2800",  #         BRAILLE PATTERN BLANK
     "\u115F",  #         HANGUL CHOSEONG FILLER
@@ -2863,7 +2863,7 @@ _BLANK_LIKE_CHARS = { ## Частые "пустые" символы, котор�
 def _strip_invisible(s: str) -> str:
     s = (s or "")
     s = _INVISIBLE_RE.sub("", s)
-    s = s.replace("\u00ad", "")  ## soft hyphen
+    s = s.replace("\u00ad", "")  # soft hyphen
     return s.strip()
 
 def _is_emoji_char(ch: str) -> bool:
@@ -2872,9 +2872,9 @@ def _is_emoji_char(ch: str) -> bool:
         return False
     cp = ord(ch)
     return (
-        0x1F300 <= cp <= 0x1FAFF  ## основной emoji диапазон
-        or 0x2600 <= cp <= 0x27BF ## misc symbols
-        or 0xFE00 <= cp <= 0xFE0F ## variation selectors
+        0x1F300 <= cp <= 0x1FAFF  # основной emoji диапазон
+        or 0x2600 <= cp <= 0x27BF # misc symbols
+        or 0xFE00 <= cp <= 0xFE0F # variation selectors
     )
 
 def _is_bad_single_char_name(s: str) -> bool:
@@ -2902,7 +2902,7 @@ def _is_bad_single_char_name(s: str) -> bool:
     if _is_emoji_char(ch):
         return False
 
-    cat = unicodedata.category(ch)  ## 'Lu', 'Nd', 'Po', 'Sm', ...
+    cat = unicodedata.category(ch)  # 'Lu', 'Nd', 'Po', 'Sm', ...
     if cat.startswith("L"):  #         Letter
         return False
     if cat.startswith("N"):  #         Number
@@ -2928,7 +2928,7 @@ def _is_decorative_only_name(s: str) -> bool:
         return True
 
     for ch in t:
-        cat = unicodedata.category(ch)  ## 'Lu', 'Nd', 'Po', 'Sm', 'So'...
+        cat = unicodedata.category(ch)  # 'Lu', 'Nd', 'Po', 'Sm', 'So'...
         if cat.startswith("L"):  #         letters
             return False
         if cat.startswith("N"):  #         numbers
@@ -4147,11 +4147,6 @@ def _housekeeping_daemon():
 
             refresh_owner_premium()
 
-            try:
-                _maybe_promote_unavailable_creator(force=False)
-            except Exception as e:
-                send_error_report("_maybe_promote_unavailable_creator", e)
-
             db_exec(
                 "UPDATE autoanswer_state "
                 "SET used=0, reset_at=?, waiting_no_pathogens=0, waiting_since=0, waiting_hot=0, waiting_hot_since=0 "
@@ -4398,7 +4393,7 @@ def init_db():
     );
     """, commit=True)
 
-    ## миграции autoanswer_state
+    # миграции autoanswer_state
     for sql in (
         "ALTER TABLE autoanswer_state ADD COLUMN waiting_hot INTEGER DEFAULT 0",
         "ALTER TABLE autoanswer_state ADD COLUMN waiting_hot_since INTEGER DEFAULT 0",
@@ -4687,7 +4682,7 @@ def init_db():
     );
     """, commit=True)
 
-    ## настройки текущего черновика публикации
+    # настройки текущего черновика публикации
     db_exec("""
     CREATE TABLE IF NOT EXISTS post_publication_settings (
         user_id                  INTEGER PRIMARY KEY,
@@ -4939,7 +4934,7 @@ def init_db():
     );
     """, commit=True)
 
-    ## миграции таймеров и чего-то там ещё
+    # миграции таймеров и чего-то там ещё
     for sql in (
         "ALTER TABLE user_timers ADD COLUMN chat_id INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE user_timers ADD COLUMN cycle_total INTEGER NOT NULL DEFAULT 0",
@@ -5127,8 +5122,8 @@ def init_db():
         WHERE stats_id=1;
     END;
     """, commit=True)
-
-    ## промокоды
+    
+    # промокоды
     db_exec("""
     CREATE TABLE IF NOT EXISTS promo_codes (
         promo_id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -5285,7 +5280,7 @@ def init_db():
         "ALTER TABLE users ADD COLUMN gender_title TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE users ADD COLUMN custom_genders TEXT NOT NULL DEFAULT '{}'",
         "ALTER TABLE users ADD COLUMN gender_order TEXT NOT NULL DEFAULT '[]'",
-        ## Профиль и видимость ID
+        # Профиль и видимость ID
         "ALTER TABLE users ADD COLUMN profile_hidden INTEGER NOT NULL DEFAULT 0",
        "ALTER TABLE users ADD COLUMN profile_hide_id INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE users ADD COLUMN profile_show_activity INTEGER NOT NULL DEFAULT 0",
@@ -5322,7 +5317,7 @@ def init_db():
     except Exception:
         pass
 
-    ## миграции лаб
+    # миграции лаб
     for sql in (
         "ALTER TABLE labs ADD COLUMN all_bio_res INTEGER DEFAULT 0",
         "ALTER TABLE labs ADD COLUMN all_bio_mater INTEGER DEFAULT 0",
@@ -6731,36 +6726,7 @@ def add_agent(target_id: int, added_by: int, role: str = "support") -> None:
 def remove_agent(target_id: int):
     db_exec("DELETE FROM support_agents WHERE user_id=?", (int(target_id),), commit=True)
 
-def promote_next_owner_to_creator() -> Optional[int]:
-    current_creator = int(get_current_creator_id())
-
-    row = db_one(
-        "SELECT user_id FROM bot_owners "
-        "WHERE user_id<>? "
-        "ORDER BY added_at ASC, user_id ASC "
-        "LIMIT 1",
-        (int(current_creator),)
-    )
-    if not row:
-        return None
-
-    new_creator_id = int(row["user_id"])
-    db_exec(
-        "INSERT INTO bot_creator(slot_id, user_id, updated_at, promoted_from_owner) "
-        "VALUES (1,?,?,1) "
-        "ON CONFLICT(slot_id) DO UPDATE SET "
-        "user_id=excluded.user_id, "
-        "updated_at=excluded.updated_at, "
-        "promoted_from_owner=excluded.promoted_from_owner",
-        (int(new_creator_id), int(now_ts())),
-        commit=True
-    )
-    return int(new_creator_id)
-
-# аварийная передача прав
-CREATOR_AUDIT_INTERVAL_SEC = 6 * 3600
-_CREATOR_AUDIT_NEXT_TS = 0
-
+# УДАЛЁННЫЕ АККАУНТЫ
 def _normalize_deleted_account_text(s: str) -> str:
     return re.sub(r"\s+", " ", _strip_invisible(s or "")).strip().casefold()
 
@@ -6793,8 +6759,8 @@ def _record_deactivated_user(chat_id, error) -> bool:
         return False
     if not isinstance(chat_id, (int, str)) or not re.fullmatch(r"[1-9][0-9]{0,15}", str(chat_id)):
         return False
-    data = error.result_json or {}
-    if data.get("error_code") != 403:
+    data = getattr(error, "result_json", None)
+    if not isinstance(data, dict) or data.get("error_code") != 403:
         return False
     if str(data.get("description", "")).strip().casefold() != "forbidden: user is deactivated":
         return False
@@ -6803,10 +6769,11 @@ def _record_deactivated_user(chat_id, error) -> bool:
         db_exec(
             "UPDATE users SET tg_deleted_at=? "
             "WHERE user_id=? AND tg_deleted_at=0 AND COALESCE(is_bot,0)=0 "
-            "AND COALESCE(is_placeholder,0)=0",
+            "AND COALESCE(is_placeholder,0)=0 "
+            "AND NOT EXISTS(SELECT 1 FROM recovery_links WHERE old_id=users.user_id)",
             (int(now_ts()), int(chat_id)), commit=True
         )
-        return _account_deleted(chat_id)
+        return bool(db_one("SELECT 1 FROM users WHERE user_id=? AND tg_deleted_at>0", (int(chat_id),)))
     except sqlite3.Error as exc:
         print(f"[account] Не удалось сохранить дату удаления: {exc}")
         return False
@@ -6819,103 +6786,87 @@ def _keep_last_name(uid, username, first_name, last_name):
     old = get_user_row(uid)
     return bool(old and (old["first_name"] or old["last_name"] or old["username"]))
 
+# Проверка аккаунтов.
+_ACCOUNT_AUDIT_INTERVAL = 24 * 3600
+_ACCOUNT_AUDIT_KEY = "account_audit_v1"
+_ACCOUNT_PAUSE_KEY = "account_audit_pause"
 _profile_check_after = {}
+_account_checking = set()
+
+def _account_pause_seconds() -> int:
+    row = db_one("SELECT value FROM bot_runtime_settings WHERE key=?", (_ACCOUNT_PAUSE_KEY,))
+    return max(0, int(row["value"]) - int(now_ts())) if row else 0
+
+def _check_telegram_account(uid: int, *, from_profile=False) -> str:
+    """Общий запрос для профиля и фонового обхода. Никаких тестовых сообщений."""
+    uid = int(uid)
+    if _account_pause_seconds():
+        return "wait"
+    now = int(now_ts())
+    with DB_LOCK:
+        if uid in _account_checking:
+            return "busy"
+        if from_profile and _profile_check_after.get(uid, 0) > now:
+            return "cached"
+        _account_checking.add(uid)
+        if len(_profile_check_after) >= 1024 and uid not in _profile_check_after:
+            _profile_check_after.pop(next(iter(_profile_check_after)))
+        _profile_check_after[uid] = now + 300
+
+    private_request = True
+    try:
+        try:
+            chat = bot.get_chat(uid)
+            if getattr(chat, "id", None) != uid or getattr(chat, "type", None) != "private":
+                return "unknown"
+        except telebot.apihelper.ApiTelegramException as exc:
+            if exc.error_code != 400 or not (
+                _is_chat_not_found_error(exc) or "user not found" in str(exc).casefold()
+            ):
+                raise
+            group = db_one(
+                "SELECT m.chat_id FROM chat_members m JOIN bot_group_chats g ON g.chat_id=m.chat_id "
+                "WHERE m.user_id=? AND m.chat_id<0 AND g.is_active=1 "
+                "AND g.chat_type IN ('group','supergroup') ORDER BY m.last_seen DESC LIMIT 1", (uid,)
+            )
+            if group:
+                private_request = False
+                member = bot.get_chat_member(group["chat_id"], uid)
+                user = getattr(member, "user", None)
+                if getattr(user, "id", None) != uid or user.is_bot:
+                    return "unknown"
+                private_request = True
+
+        return "ok" if bot.send_chat_action(uid, "cancel", timeout=10) else "unknown"
+    except Exception as exc:
+        if private_request and _record_deactivated_user(uid, exc):
+            return "deleted"
+        code = getattr(exc, "error_code", None)
+        delay = _telegram_retry_after(exc)
+        if code == 429 or delay:
+            until = int(now_ts()) + (delay or 60) + 1
+            db_exec("INSERT INTO bot_runtime_settings(key,value) VALUES(?,?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=MAX(CAST(value AS INTEGER),CAST(excluded.value AS INTEGER))",
+                    (_ACCOUNT_PAUSE_KEY, str(until)), commit=True)
+            return "wait"
+        if _is_transient_telegram_network_error(exc) or (isinstance(code, int) and code >= 500):
+            return "network"
+        if not isinstance(exc, telebot.apihelper.ApiTelegramException):
+
+            send_error_report("account.check", exc)
+        return "unknown"
+    finally:
+        with DB_LOCK:
+            _account_checking.discard(uid)
 
 def _profile_user_row(target, viewer):
     row = get_user_row(target)
     if (not row or target == viewer or target <= 0 or row["is_bot"]
             or row["is_placeholder"] or row["tg_deleted_at"] or row["profile_hidden"]):
         return row
-    now = int(now_ts())
-    with DB_LOCK:
-        if _profile_check_after.get(target, 0) > now:
-            return row
-        if len(_profile_check_after) >= 1024:
-            _profile_check_after.pop(next(iter(_profile_check_after)))
-        _profile_check_after[target] = now + 300
-    try:
-        bot.get_chat(int(target))
-    except telebot.apihelper.ApiTelegramException as exc:
-        if _record_deactivated_user(target, exc):
-            return get_user_row(target)
-    except Exception:
-        pass
+    if _check_telegram_account(target, from_profile=True) == "deleted":
+        return get_user_row(target)
     return row
-
-def _save_role_user_snapshot(user_id: int, username: str, first_name: str, last_name: str):
-    if _keep_last_name(user_id, username, first_name, last_name):
-        return
-    now = int(now_ts())
-    db_exec(
-        "INSERT INTO users(user_id, username, first_name, last_name, first_seen, first_seen_verified, last_seen, is_placeholder, is_bot) "
-        "VALUES(?,?,?,?,?,?,?,?,?) "
-        "ON CONFLICT(user_id) DO UPDATE SET "
-        "username=excluded.username, "
-        "first_name=excluded.first_name, "
-        "last_name=excluded.last_name, "
-        "last_seen=excluded.last_seen, "
-        "is_placeholder=0 WHERE users.tg_deleted_at=0",
-        (
-            int(user_id),
-            (username or "").lower() if (username or "").strip() else None,
-            (first_name or "").strip() or None,
-            (last_name or "").strip() or None,
-            now,
-            1,
-            now,
-            0,
-            0,
-        ),
-        commit=True
-    )
-
-def _is_creator_inaccessible_error(exc: Exception) -> bool:
-    s = str(exc or "").lower()
-    return (
-        _is_chat_not_found_error(exc)
-        or "private chat not found" in s
-        or "user not found" in s
-        or "user is deactivated" in s
-        or "user_deactivated" in s
-        or "bot was blocked by the user" in s
-    )
-
-def _creator_unavailable_reason(user_id: int) -> tuple[bool, str]:
-    uid = int(user_id)
-
-    row = get_user_row(uid)
-    if row and _looks_like_deleted_account_profile(
-        (row["username"] or ""),
-        (row["first_name"] or ""),
-        (row["last_name"] or "")
-    ):
-        return True, "deleted_profile_db"
-
-    try:
-        ch = bot.get_chat(uid)
-
-        username = (getattr(ch, "username", "") or "").strip().lower()
-        first_name = (
-            getattr(ch, "first_name", None)
-            or getattr(ch, "title", None)
-            or ""
-        )
-        last_name = getattr(ch, "last_name", None) or ""
-
-        _save_role_user_snapshot(uid, username, first_name, last_name)
-
-        if _looks_like_deleted_account_profile(username, first_name, last_name):
-            return True, "deleted_profile_api"
-
-        return False, ""
-
-    except Exception as e:
-        _record_deactivated_user(uid, e)
-        if _is_transient_telegram_network_error(e):
-            return False, ""
-        if _is_creator_inaccessible_error(e):
-            return True, str(e)
-        return False, ""
 
 def _role_user_tag(user_id: int) -> str:
     uid = int(user_id)
@@ -6932,56 +6883,92 @@ def _role_user_tag(user_id: int) -> str:
     )
     return tg_mention(uid, disp, username=un)
 
-def _maybe_promote_unavailable_creator(force: bool = False) -> Optional[int]:
-    global _CREATOR_AUDIT_NEXT_TS
+# Аварийная передача роли после общей проверки.
+def _promote_deleted_creator():
+    with DB_LOCK, conn:
+        pair = conn.execute("""
+            SELECT b.user_id AS previous_id, o.user_id AS next_id
+            FROM bot_creator b JOIN users prev ON prev.user_id=b.user_id
+            JOIN bot_owners o ON o.user_id<>b.user_id
+            JOIN users candidate ON candidate.user_id=o.user_id
+            WHERE b.slot_id=1 AND b.user_id>0 AND prev.tg_deleted_at>0
+              AND COALESCE(prev.is_bot,0)=0 AND COALESCE(prev.is_placeholder,0)=0
+              AND o.user_id>0 AND candidate.tg_deleted_at=0
+              AND COALESCE(candidate.is_bot,0)=0 AND COALESCE(candidate.is_placeholder,0)=0
+              AND NOT EXISTS(SELECT 1 FROM recovery_links WHERE old_id IN (b.user_id,o.user_id))
+            ORDER BY o.added_at, o.user_id LIMIT 1
+        """).fetchone()
+        if not pair:
+            return
+        old, new = pair["previous_id"], pair["next_id"]
+        now = int(now_ts())
+        if not conn.execute("UPDATE bot_creator SET user_id=?,updated_at=?,promoted_from_owner=1 "
+                            "WHERE slot_id=1 AND user_id=?", (new, now, old)).rowcount:
+            return
+        conn.execute("DELETE FROM bot_owners WHERE user_id=?", (old,))
+        conn.execute("DELETE FROM support_agents WHERE user_id=?", (old,))
+        conn.execute("INSERT OR IGNORE INTO support_agents(user_id,role,added_by,added_at) "
+                     "VALUES(?,'support',?,?)", (new, new, now))
 
-    ensure_creator_role_state()
-
-    now = int(now_ts())
-    if not force and now < int(_CREATOR_AUDIT_NEXT_TS or 0):
-        return None
-
-    _CREATOR_AUDIT_NEXT_TS = int(now + CREATOR_AUDIT_INTERVAL_SEC)
-
-    old_creator_id = int(get_current_creator_id())
-    must_promote, reason = _creator_unavailable_reason(int(old_creator_id))
-    if not must_promote:
-        return None
-
-    new_creator_id = promote_next_owner_to_creator()
-    if not new_creator_id or int(new_creator_id) == int(old_creator_id):
-        return None
-
-    try:
-        db_exec("DELETE FROM bot_owners WHERE user_id=?", (int(old_creator_id),), commit=True)
-    except Exception:
-        pass
-
-    try:
-        db_exec("DELETE FROM support_agents WHERE user_id=?", (int(old_creator_id),), commit=True)
-    except Exception:
-        pass
-
-    ensure_creator_is_support()
-
-    text = (
+    _send_message_to_service_recipients(
         "⚠️ Текущий разработчик бота покинул нас.\n"
-        f"Новым разработчиком назначен {_role_user_tag(int(new_creator_id))}."
+        f"Новым разработчиком назначен {_role_user_tag(new)}."
     )
 
-    if str(reason or "").strip():
-        text += f"\n📋 Причина: <code>{h(str(reason)[:300])}</code>"
+def _account_audit_step() -> int:
+    """Один ID за шаг, прогресс и время следующего прохода переживают перезапуск."""
+    now = int(now_ts())
+    saved = db_one("SELECT value FROM bot_runtime_settings WHERE key=?", (_ACCOUNT_AUDIT_KEY,))
+    state = json.loads(saved["value"]) if saved else {}
+    delay = max(state.get("due", 0) - now, _account_pause_seconds())
+    if delay > 0:
+        return min(60, delay)
+    if "started" not in state:
+        db_exec("INSERT OR IGNORE INTO users(user_id) SELECT user_id FROM bot_creator "
+                "WHERE slot_id=1 AND user_id>0", commit=True)
+        state = {"started": now, "last": 0, "checked": 0, "deleted": 0, "unknown": 0,
+                 "end": db_one("SELECT COALESCE(MAX(user_id),0) FROM users")[0]}
 
-    try:
-        _send_message_to_service_recipients(
-            text,
-            parse_mode="HTML",
-            disable_web_page_preview=True
-        )
-    except Exception:
-        pass
+    row = db_one(
+        "SELECT user_id FROM users u WHERE u.user_id>? AND u.user_id<=? AND u.tg_deleted_at=0 "
+        "AND COALESCE(u.is_bot,0)=0 AND COALESCE(u.is_placeholder,0)=0 "
+        "AND NOT EXISTS(SELECT 1 FROM recovery_links WHERE old_id=u.user_id) "
+        "ORDER BY u.user_id LIMIT 1", (state["last"], state["end"])
+    )
+    if row:
+        uid = row["user_id"]
+        result = _check_telegram_account(uid)
+        if result in ("wait", "busy"):
+            return max(1, min(60, _account_pause_seconds()))
+        if result == "network" and not state.get("retry"):
+            state.update(retry=True, due=int(now_ts()) + 30)
+        else:
+            state.pop("retry", None)
+            state["last"] = uid
+            state["checked"] += 1
+            if result == "deleted":
+                state["deleted"] += 1
+            elif result != "ok":
+                state["unknown"] += 1
+            state["due"] = int(now_ts()) + (30 if result == "network" else 1)
+    else:
+        _promote_deleted_creator()
+        print(f"[Аккаунты] Проверено: {state['checked']}. Удаление подтверждено: {state['deleted']}. "
+              f"Не удалось определить: {state['unknown']}.")
+        state = {"due": max(state["started"] + _ACCOUNT_AUDIT_INTERVAL, int(now_ts()) + 60)}
 
-    return int(new_creator_id)
+    db_exec("INSERT OR REPLACE INTO bot_runtime_settings(key,value) VALUES(?,?)",
+            (_ACCOUNT_AUDIT_KEY, json.dumps(state)), commit=True)
+    return max(1, min(60, state["due"] - int(now_ts())))
+
+def _account_audit_daemon():
+    while True:
+        try:
+            delay = _account_audit_step()
+        except Exception as exc:
+            send_error_report("account.audit", exc)
+            delay = 60
+        time.sleep(delay)
 
 def ensure_creator_is_support():
     """
@@ -6991,12 +6978,10 @@ def ensure_creator_is_support():
     """
     ensure_creator_role_state()
 
-    creator_id = int(get_current_creator_id())
     db_exec("""
-        INSERT INTO support_agents(user_id, role, added_by, added_at)
-        VALUES(?,?,?,?)
-        ON CONFLICT(user_id) DO NOTHING
-    """, (creator_id, "support", creator_id, now_ts()), commit=True)
+        INSERT OR IGNORE INTO support_agents(user_id, role, added_by, added_at)
+        SELECT user_id, 'support', user_id, ? FROM bot_creator WHERE slot_id=1
+    """, (now_ts(),), commit=True)
 
 def ensure_lab_exists(user_id: int):
     uid = int(user_id)
@@ -12011,12 +11996,14 @@ def _users_collect_rows(filters: Optional[dict] = None) -> list[dict]:
         "COALESCE(u.first_seen,0) AS first_seen, "
         "COALESCE(u.first_seen_verified,0) AS first_seen_verified, "
         "COALESCE(u.last_seen,0) AS last_seen, "
-        "COALESCE(u.is_placeholder,0) AS is_placeholder, "
+        "u.tg_deleted_at, "
         "COALESCE(u.pm_opened,0) AS pm_opened, "
         "COALESCE(u.is_bot,0) AS is_bot, "
         "COALESCE(l.lab_active,0) AS lab_active "
         "FROM users u "
         "LEFT JOIN labs l ON l.user_id=u.user_id "
+        "WHERE u.user_id>0 AND COALESCE(u.is_placeholder,0)=0 "
+        "AND NOT EXISTS(SELECT 1 FROM recovery_links WHERE old_id=u.user_id) "
         "ORDER BY COALESCE(u.last_seen,0) DESC, u.user_id ASC"
     ) or []
 
@@ -12027,14 +12014,11 @@ def _users_collect_rows(filters: Optional[dict] = None) -> list[dict]:
         fn = (r["first_name"] or "").strip()
         ln = (r["last_name"] or "").strip()
 
-        if uid <= 0 or not (fn or ln or un):
-            continue
-
+        deleted = bool(r["tg_deleted_at"]) and not r["is_bot"]
         is_bot = int(r["is_bot"] or 0)
         lab_active = int(r["lab_active"] or 0)
-        is_new = _users_is_new(int(r["first_seen"] or 0), int(r["first_seen_verified"] or 0))
-        safe_seen = activity_last_seen_ts(int(r["user_id"]), fallback=int(r["last_seen"] or 0))
-        is_recent = _users_is_recent(int(safe_seen or 0))
+        is_new = not deleted and _users_is_new(int(r["first_seen"] or 0), int(r["first_seen_verified"] or 0))
+        is_recent = not deleted and _users_is_recent(activity_last_seen_ts(uid, fallback=int(r["last_seen"] or 0)))
         pm_opened = int(r["pm_opened"] or 0)
 
         if f["kind"] == "bots" and is_bot != 1:
@@ -12052,11 +12036,9 @@ def _users_collect_rows(filters: Optional[dict] = None) -> list[dict]:
             if f["pm_only"] and pm_opened != 1:
                 continue
 
-        nm = "no name"
-        if fn or ln or un:
-            nm = standard_display_name(fn, ln, un, uid)
-            if not nm or nm == str(uid):
-                nm = _raw_name_fallback(fn, ln) or (f"@{un}" if un else "no name")
+        nm = standard_display_name(fn, ln, un, uid)
+        if not nm or nm == str(uid):
+            nm = _raw_name_fallback(fn, ln) or (f"@{un}" if un else "none")
 
         if is_bot == 1:
             lab_text = "бот"
@@ -12069,6 +12051,7 @@ def _users_collect_rows(filters: Optional[dict] = None) -> list[dict]:
             "username": f"@{un}" if un else "—",
             "lab_text": lab_text,
             "is_bot": is_bot,
+            "deleted": deleted,
             "is_new": bool(is_new),
             "is_recent": bool(is_recent),
             "pm_opened": int(pm_opened),
@@ -12096,8 +12079,9 @@ def render_users_text(page: int, filters: Optional[dict] = None) -> tuple[str, O
     start = (page - 1) * USERS_PAGE_SIZE
     part = rows[start:start + USERS_PAGE_SIZE]
 
-    total_users = _users_total_count()
-    total_bots = _users_bot_count()
+    total_deleted = sum(r["deleted"] for r in rows)
+    total_bots = sum(r["is_bot"] == 1 for r in rows)
+    total_users = total - total_bots - total_deleted
     total_chats = _bot_group_chat_count()
     total_channels = _bot_channel_count()
 
@@ -12118,7 +12102,7 @@ def render_users_text(page: int, filters: Optional[dict] = None) -> tuple[str, O
         if bool(f["pm_only"]):
             title += " (лс с ботом)"
 
-        shown_users_count = total
+        shown_users_count = total_users
         shown_bots_count = None
     else:
         title = "📑 Общий список известных пользователей"
@@ -12131,6 +12115,7 @@ def render_users_text(page: int, filters: Optional[dict] = None) -> tuple[str, O
 
     if shown_users_count is not None:
         lines.append(f"👥 Кол-во пользователей: {shown_users_count}")
+        lines.append(f"⚰️ Удалённых аккаунтов: {total_deleted}")
 
     if shown_bots_count is not None:
         lines.append(f"🤖 Кол-во ботов: {shown_bots_count}")
@@ -12142,6 +12127,8 @@ def render_users_text(page: int, filters: Optional[dict] = None) -> tuple[str, O
 
     for idx, row in enumerate(part, start + 1):
         marks = []
+        if row["deleted"]:
+            marks.append("⚰️")
         if int(row.get("is_bot") or 0) == 1 and f["kind"] != "bots":
             marks.append("🤖")
         if is_creator(int(row["user_id"])) or is_support(int(row["user_id"])):
@@ -18878,23 +18865,6 @@ def forget_bot_channel(chat_id: int):
     except Exception:
         pass
 
-def _users_total_count() -> int:
-    row = db_one(
-        "SELECT COUNT(*) AS c FROM users "
-        "WHERE user_id>0 "
-        "  AND COALESCE(is_bot,0)=0 "
-        "  AND ("
-        "      COALESCE(NULLIF(TRIM(first_name),''),'')<>'' "
-        "      OR COALESCE(NULLIF(TRIM(last_name),''),'')<>'' "
-        "      OR COALESCE(NULLIF(TRIM(username),''),'')<>''"
-        "  )"
-    )
-    return int(row["c"] or 0) if row else 0
-
-def _users_bot_count() -> int:
-    row = db_one("SELECT COUNT(*) AS c FROM users WHERE COALESCE(is_bot,0)=1")
-    return int(row["c"] or 0) if row else 0
-
 def _bot_group_chat_count() -> int:
     row = db_one(
         "SELECT COUNT(DISTINCT chat_id) AS c "
@@ -23454,72 +23424,17 @@ def _statpost_next_ts_from_spec(spec: dict, *, base_dt: Optional[datetime] = Non
     return int(_timer_apply_period(base, spec).timestamp())
 
 def _statpost_stats_row() -> sqlite3.Row:
-    return db_one(
-        """
-        SELECT
-            (SELECT COUNT(*) FROM users
-             WHERE user_id>0
-               AND COALESCE(is_bot,0)=0
-               AND COALESCE(is_placeholder,0)=0
-               AND (
-                   COALESCE(NULLIF(TRIM(first_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(last_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(username),''),'')<>''
-               )) AS users_total,
-
-            (SELECT COUNT(*)
-             FROM labs l
-             JOIN users u ON u.user_id=l.user_id
-             WHERE l.user_id>0
-               AND COALESCE(l.lab_active,0)=1
-               AND COALESCE(u.is_bot,0)=0
-               AND COALESCE(u.is_placeholder,0)=0
-               AND (
-                   COALESCE(NULLIF(TRIM(u.first_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(u.last_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(u.username),''),'')<>''
-               )) AS labs_total,
-
-            (SELECT COALESCE(SUM(COALESCE(l.bio_exp,0)),0)
-             FROM labs l
-             JOIN users u ON u.user_id=l.user_id
-             WHERE l.user_id>0
-               AND COALESCE(l.lab_active,0)=1
-               AND COALESCE(u.is_bot,0)=0
-               AND COALESCE(u.is_placeholder,0)=0
-               AND (
-                   COALESCE(NULLIF(TRIM(u.first_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(u.last_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(u.username),''),'')<>''
-               )) AS bio_exp_total,
-
-            (SELECT COALESCE(SUM(COALESCE(l.all_bio_res,0)),0)
-             FROM labs l
-             JOIN users u ON u.user_id=l.user_id
-             WHERE l.user_id>0
-               AND COALESCE(l.lab_active,0)=1
-               AND COALESCE(u.is_bot,0)=0
-               AND COALESCE(u.is_placeholder,0)=0
-               AND (
-                   COALESCE(NULLIF(TRIM(u.first_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(u.last_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(u.username),''),'')<>''
-               )) AS bio_res_total,
-
-            (SELECT COALESCE(SUM(COALESCE(l.all_bio_mater,0)),0)
-             FROM labs l
-             JOIN users u ON u.user_id=l.user_id
-             WHERE l.user_id>0
-               AND COALESCE(l.lab_active,0)=1
-               AND COALESCE(u.is_bot,0)=0
-               AND COALESCE(u.is_placeholder,0)=0
-               AND (
-                   COALESCE(NULLIF(TRIM(u.first_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(u.last_name),''),'')<>''
-                   OR COALESCE(NULLIF(TRIM(u.username),''),'')<>''
-               )) AS bio_mater_total
-        """
-    )
+    return db_one("""
+        SELECT COUNT(*) AS users_total, COUNT(l.user_id) AS labs_total,
+               COALESCE(SUM(l.bio_exp),0) AS bio_exp_total,
+               COALESCE(SUM(l.all_bio_res),0) AS bio_res_total,
+               COALESCE(SUM(l.all_bio_mater),0) AS bio_mater_total
+        FROM users u
+        LEFT JOIN labs l ON l.user_id=u.user_id AND l.lab_active=1
+        WHERE u.user_id>0 AND COALESCE(u.is_bot,0)=0 AND COALESCE(u.is_placeholder,0)=0
+          AND u.tg_deleted_at=0
+          AND NOT EXISTS(SELECT 1 FROM recovery_links WHERE old_id=u.user_id)
+    """)
 
 def _statpost_stats_dict(row=None) -> dict:
     if row is None:
@@ -52190,11 +52105,6 @@ if __name__ == "__main__":
 
     ensure_creator_is_support()
 
-    try:
-        _maybe_promote_unavailable_creator(force=True)
-    except Exception as e:
-        send_error_report("_maybe_promote_unavailable_creator_startup", e)
-
     _TERM_WORKER.start()
     refresh_bot_identity()
     refresh_owner_premium()
@@ -52204,6 +52114,7 @@ if __name__ == "__main__":
     threading.Thread(target=_pathogen_factory_daemon, daemon=True).start()
     threading.Thread(target=_vaccine_factory_daemon, daemon=True).start()
     threading.Thread(target=_housekeeping_daemon, daemon=True).start()
+    threading.Thread(target=_account_audit_daemon, name="account-audit", daemon=True).start()
     threading.Thread(target=_inline_thumbnail_daemon, daemon=True).start()
     if not _GUEST_INFECTION_SUPPORTED:
         print("[guest] Для гостевых команд требуется pyTelegramBotAPI 4.34.0 или новее.")
