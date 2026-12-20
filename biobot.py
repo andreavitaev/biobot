@@ -85,15 +85,15 @@ OWNER_ID = CREATOR_ID
 # ССЫЛКИ
 #        Страницы и чаты
 URL_TIMEZONE_LIST = ""  # Список доступных чсп
-URL_TIMER_HELP = ""     # Подробнее об управлении таймерами
-URL_AUTODELETE_HELP = ""  # Подробнее об автоудалении и его настройке
+URL_TIMER_HELP = "https://teletype.in/@biowar/command#WQe1"     # Подробнее об управлении таймерами
+URL_AUTODELETE_HELP = "https://teletype.in/@biowar/command#pcBQ"  # Подробнее об автоудалении и его настройке
 IRIS_BOT_LINK = "http://t.me/iris_cm_bot"
-URL_COMMANDS = ""
-URL_COMMANDS_MRP = ""
+URL_COMMANDS = "https://teletype.in/@biowar/command" # Список команд бота
+URL_COMMANDS_MRP = "https://teletype.in/@biowar/command#XE2h" # Подробнее про личные ролевые команды
 URL_SUPPORT_CHAT = "https://t.me/ghost_tgk_IT?direct"
 URL_DEV_CHANNEL = "https://t.me/ghost_tgk_IT"
 URL_AGENTS_COMMANDS = ""  # Справочник технических команд
-URL_BOT_VARIABLES = ""  # Ссылка на переменные бота
+URL_BOT_VARIABLES = ""  # Ссылка на переменные параметров бота
 URL_LAST_PATCH = ""  # Ссылка на последний пост-патч
 
 #        Миниатюры
