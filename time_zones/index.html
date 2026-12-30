@@ -24,7 +24,8 @@ section[id],details[id]{scroll-margin-top:15px}
 /* Шапка: оригинальный фон BioWar и пиктограмма поиска по миру */
 .hero{background:#102b17;color:#f4ffeb;border-bottom:4px solid #6c9854;overflow:hidden}
 .hero-in{position:relative;max-width:1220px;min-height:320px;margin:auto;padding:43px 40px 46px;display:flex;align-items:center;isolation:isolate}
-.hero-art{position:absolute;inset:0 0 0 auto;width:auto;aspect-ratio:1536/832;z-index:-3;background-image:var(--hero);background-size:cover;background-position:center;background-repeat:no-repeat}
+/* Девятисегментное растяжение шапки: верхний левый фрагмент со знаком сохраняет размер и пропорции. */
+.hero-art{position:absolute;inset:0 0 0 auto;width:auto;max-width:100%;aspect-ratio:1536/832;z-index:-3;border-style:solid;border-color:transparent;border-width:115.384615px 9.230769px 53.846154px 147.692308px;border-image:var(--hero) 300 24 140 384 fill stretch}
 .hero-in:after{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,#102b17 0%,#102b17ed 34%,#102b1799 50%,#102b1722 71%,#0d240d50 100%),linear-gradient(0deg,#102b1733,transparent 35%);pointer-events:none}
 .hero-copy{max-width:66%;position:relative;z-index:1}
 .brand{font-size:12px;text-transform:uppercase;letter-spacing:2.1px;font-weight:750;color:#c5e0b5;margin-bottom:18px;display:flex;align-items:center;gap:11px}
@@ -110,7 +111,7 @@ footer{max-width:1220px;padding:0 40px 28px;margin:auto;color:var(--muted);font-
  .layout{display:block;padding:18px 22px 40px}.sidebar{position:static;margin-bottom:15px}.toc{padding:12px}.toc h2{margin-bottom:6px}.toc nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.toc a{font-size:13px;padding:9px}
 }
 @media(max-width:600px){
- body{font-size:15px}.hero-in{min-height:253px;padding:28px 18px 33px}.hero-art{width:100%;aspect-ratio:auto;background-position:center 25%}.hero-in:after{background:linear-gradient(90deg,#102b17ed 0%,#102b17c9 46%,#102b175d 100%),linear-gradient(0deg,#102b17a0,transparent 40%)}
+ body{font-size:15px}.hero-in{min-height:253px;padding:28px 18px 33px}.hero-art{width:100%;aspect-ratio:auto}.hero-in:after{background:linear-gradient(90deg,#102b17ed 0%,#102b17c9 46%,#102b175d 100%),linear-gradient(0deg,#102b17a0,transparent 40%)}
  .hero-copy{max-width:100%;padding-right:20px}.brand{font-size:10px;letter-spacing:1.5px;margin-bottom:14px}.hero h1{font-size:38px;line-height:1.03;max-width:305px;margin-bottom:12px}.hero p{font-size:13px;max-width:250px}.hero-symbol{top:auto;bottom:0;right:-21px;transform:scale(.49);transform-origin:center;opacity:.9}.hero-copy{padding-bottom:0}
  .layout{padding:12px 10px 36px}.toc nav{grid-template-columns:1fr}.toc a{padding:6px 9px;line-height:1.35}.toc{padding:12px}.toc h2{margin-left:9px}
  .intro{padding:16px 14px;margin-bottom:20px}.intro h2{font-size:18px}.intro-grid{grid-template-columns:1fr;gap:15px}.intro-grid>section+section{padding:13px 0 0;border-left:0;border-top:1px solid var(--line)}
