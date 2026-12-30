@@ -2,7 +2,7 @@
 
 Официальный справочник команд BioWar Bot.
 <p align="center">
-    <img src="./logo.jpg" width="1500" height="400">
+    <img src="./logo.jpg" width="1500" height="200">
 </p><br>
 📎 Важные ссылки на документации:<br>
 <b>Основной [список команд](https://teletype.in/@biowar/commands)</b><br>
