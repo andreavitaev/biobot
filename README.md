@@ -4,6 +4,7 @@
 <p align="center">
     <img src="./logo.jpg" width="1500" height="200">
 </p>
-📎 Важные ссылки на документации:<br>
-<b>Основной [список команд](https://teletype.in/@biowar/commands)</b><br>
-🎄[Новогодний переполох](https://andreavitaev.github.io/biobot/new_year_event/)
+
+📎 Важные ссылки на документации:  
+**Основной [список команд](https://teletype.in/@biowar/commands)**  
+🎄 [Новогодний переполох](https://andreavitaev.github.io/biobot/new_year_event/)
