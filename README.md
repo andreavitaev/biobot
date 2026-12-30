@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="./logo.jpg" width="300">
+    <img src="./logo.jpg">
 </p><br>
 # BioWar — документация
 
