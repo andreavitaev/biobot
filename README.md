@@ -1,3 +1,6 @@
+<p align="center">
+    <img src="./images/logo.png" width="300">
+</p><br>
 # BioWar — документация
 
 Официальный справочник команд BioWar Bot.<br>
