@@ -1,0 +1,5330 @@
+{
+  "schema": 1,
+  "version": "gifts-flat-v2",
+  "canvas": [
+    900,
+    1200
+  ],
+  "font": "DejaVuSans.ttf",
+  "layout": {
+    "title": {
+      "xy": [
+        450,
+        151
+      ],
+      "size": 52,
+      "max_width": 736,
+      "anchor": "mm",
+      "color": "#f1e7d6"
+    },
+    "rarity": {
+      "xy": [
+        90,
+        1036
+      ],
+      "size": 40,
+      "max_width": 720,
+      "anchor": "lm",
+      "color": "#ffffff"
+    },
+    "id": {
+      "xy": [
+        91,
+        1097
+      ],
+      "size": 26,
+      "max_width": 720,
+      "anchor": "lm",
+      "color": "#c3c4b8"
+    }
+  },
+  "layers": {
+    "backgrounds": [
+      {
+        "slot": "background",
+        "required": true,
+        "options": [
+          {
+            "id": "winter_1",
+            "file": "backgrounds/winter_1.png",
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "winter_2",
+            "file": "backgrounds/winter_2.png",
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "winter_3",
+            "file": "backgrounds/winter_3.png",
+            "rarities": [
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "winter_4",
+            "file": "backgrounds/winter_4.png",
+            "rarities": [
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "winter_5",
+            "file": "backgrounds/winter_5.png",
+            "rarities": [
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "winter_6",
+            "file": "backgrounds/winter_6.png",
+            "rarities": [
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "winter_7",
+            "file": "backgrounds/winter_7.png",
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 2
+          }
+        ]
+      }
+    ],
+    "gifts": [
+      {
+        "slot": "base",
+        "required": true,
+        "options": [
+          {
+            "id": "candy_1",
+            "file": "gifts/candy_1.png",
+            "gifts": [
+              "candy"
+            ],
+            "tags": [
+              "candy",
+              "candy_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "candy_2",
+            "file": "gifts/candy_2.png",
+            "gifts": [
+              "candy"
+            ],
+            "tags": [
+              "candy",
+              "candy_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "candy_3",
+            "file": "gifts/candy_3.png",
+            "gifts": [
+              "candy"
+            ],
+            "tags": [
+              "candy",
+              "candy_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "cookie_1",
+            "file": "gifts/cookie_1.png",
+            "gifts": [
+              "cookie"
+            ],
+            "tags": [
+              "cookie",
+              "cookie_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "cookie_2",
+            "file": "gifts/cookie_2.png",
+            "gifts": [
+              "cookie"
+            ],
+            "tags": [
+              "cookie",
+              "cookie_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "cookie_3",
+            "file": "gifts/cookie_3.png",
+            "gifts": [
+              "cookie"
+            ],
+            "tags": [
+              "cookie",
+              "cookie_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "gingerbread_1",
+            "file": "gifts/gingerbread_1.png",
+            "gifts": [
+              "gingerbread"
+            ],
+            "tags": [
+              "gingerbread",
+              "gingerbread_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "gingerbread_2",
+            "file": "gifts/gingerbread_2.png",
+            "gifts": [
+              "gingerbread"
+            ],
+            "tags": [
+              "gingerbread",
+              "gingerbread_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "gingerbread_3",
+            "file": "gifts/gingerbread_3.png",
+            "gifts": [
+              "gingerbread"
+            ],
+            "tags": [
+              "gingerbread",
+              "gingerbread_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "gingerbread_4",
+            "file": "gifts/gingerbread_4.png",
+            "gifts": [
+              "gingerbread"
+            ],
+            "tags": [
+              "gingerbread",
+              "gingerbread_4"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "milk_1",
+            "file": "gifts/milk_1.png",
+            "gifts": [
+              "milk"
+            ],
+            "tags": [
+              "milk",
+              "milk_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "milk_2",
+            "file": "gifts/milk_2.png",
+            "gifts": [
+              "milk"
+            ],
+            "tags": [
+              "milk",
+              "milk_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "chocolate_1",
+            "file": "gifts/chocolate_1.png",
+            "gifts": [
+              "chocolate"
+            ],
+            "tags": [
+              "chocolate",
+              "chocolate_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "mandarin_1",
+            "file": "gifts/mandarin_1.png",
+            "gifts": [
+              "mandarin"
+            ],
+            "tags": [
+              "mandarin",
+              "mandarin_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "cookies_milk_1",
+            "file": "gifts/cookies_milk_1.png",
+            "gifts": [
+              "cookies_milk"
+            ],
+            "tags": [
+              "cookies_milk",
+              "cookies_milk_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "soldier_1",
+            "file": "gifts/soldier_1.png",
+            "gifts": [
+              "soldier"
+            ],
+            "tags": [
+              "soldier",
+              "soldier_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "soldier_2",
+            "file": "gifts/soldier_2.png",
+            "gifts": [
+              "soldier"
+            ],
+            "tags": [
+              "soldier",
+              "soldier_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "doll_1",
+            "file": "gifts/doll_1.png",
+            "gifts": [
+              "doll"
+            ],
+            "tags": [
+              "doll",
+              "doll_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "doll_2",
+            "file": "gifts/doll_2.png",
+            "gifts": [
+              "doll"
+            ],
+            "tags": [
+              "doll",
+              "doll_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "doll_3",
+            "file": "gifts/doll_3.png",
+            "gifts": [
+              "doll"
+            ],
+            "tags": [
+              "doll",
+              "doll_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "model_1",
+            "file": "gifts/model_1.png",
+            "gifts": [
+              "model"
+            ],
+            "tags": [
+              "model",
+              "model_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "model_2",
+            "file": "gifts/model_2.png",
+            "gifts": [
+              "model"
+            ],
+            "tags": [
+              "model",
+              "model_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "bear_1",
+            "file": "gifts/bear_1.png",
+            "gifts": [
+              "bear"
+            ],
+            "tags": [
+              "bear",
+              "bear_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "bear_2",
+            "file": "gifts/bear_2.png",
+            "gifts": [
+              "bear"
+            ],
+            "tags": [
+              "bear",
+              "bear_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "bear_3",
+            "file": "gifts/bear_3.png",
+            "gifts": [
+              "bear"
+            ],
+            "tags": [
+              "bear",
+              "bear_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "bear_4",
+            "file": "gifts/bear_4.png",
+            "gifts": [
+              "bear"
+            ],
+            "tags": [
+              "bear",
+              "bear_4"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "bear_5",
+            "file": "gifts/bear_5.png",
+            "gifts": [
+              "bear"
+            ],
+            "tags": [
+              "bear",
+              "bear_5"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "fumo_1",
+            "file": "gifts/fumo_1.png",
+            "gifts": [
+              "fumo"
+            ],
+            "tags": [
+              "fumo",
+              "fumo_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "fumo_2",
+            "file": "gifts/fumo_2.png",
+            "gifts": [
+              "fumo"
+            ],
+            "tags": [
+              "fumo",
+              "fumo_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "fumo_3",
+            "file": "gifts/fumo_3.png",
+            "gifts": [
+              "fumo"
+            ],
+            "tags": [
+              "fumo",
+              "fumo_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "fumo_4",
+            "file": "gifts/fumo_4.png",
+            "gifts": [
+              "fumo"
+            ],
+            "tags": [
+              "fumo",
+              "fumo_4"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "fumo_5",
+            "file": "gifts/fumo_5.png",
+            "gifts": [
+              "fumo"
+            ],
+            "tags": [
+              "fumo",
+              "fumo_5"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "constructor_1",
+            "file": "gifts/constructor_1.png",
+            "gifts": [
+              "constructor"
+            ],
+            "tags": [
+              "constructor",
+              "constructor_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "constructor_2",
+            "file": "gifts/constructor_2.png",
+            "gifts": [
+              "constructor"
+            ],
+            "tags": [
+              "constructor",
+              "constructor_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "house_1",
+            "file": "gifts/house_1.png",
+            "gifts": [
+              "house"
+            ],
+            "tags": [
+              "house",
+              "house_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "house_2",
+            "file": "gifts/house_2.png",
+            "gifts": [
+              "house"
+            ],
+            "tags": [
+              "house",
+              "house_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "castle_1",
+            "file": "gifts/castle_1.png",
+            "gifts": [
+              "castle"
+            ],
+            "tags": [
+              "castle",
+              "castle_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "plane_1",
+            "file": "gifts/plane_1.png",
+            "gifts": [
+              "plane"
+            ],
+            "tags": [
+              "plane",
+              "plane_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "plane_2",
+            "file": "gifts/plane_2.png",
+            "gifts": [
+              "plane"
+            ],
+            "tags": [
+              "plane",
+              "plane_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "plane_3",
+            "file": "gifts/plane_3.png",
+            "gifts": [
+              "plane"
+            ],
+            "tags": [
+              "plane",
+              "plane_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "car_1",
+            "file": "gifts/car_1.png",
+            "gifts": [
+              "car"
+            ],
+            "tags": [
+              "car",
+              "car_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "car_2",
+            "file": "gifts/car_2.png",
+            "gifts": [
+              "car"
+            ],
+            "tags": [
+              "car",
+              "car_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "car_3",
+            "file": "gifts/car_3.png",
+            "gifts": [
+              "car"
+            ],
+            "tags": [
+              "car",
+              "car_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "ship_1",
+            "file": "gifts/ship_1.png",
+            "gifts": [
+              "ship"
+            ],
+            "tags": [
+              "ship",
+              "ship_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "ship_2",
+            "file": "gifts/ship_2.png",
+            "gifts": [
+              "ship"
+            ],
+            "tags": [
+              "ship",
+              "ship_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "ship_3",
+            "file": "gifts/ship_3.png",
+            "gifts": [
+              "ship"
+            ],
+            "tags": [
+              "ship",
+              "ship_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "nutcracker_1",
+            "file": "gifts/nutcracker_1.png",
+            "gifts": [
+              "nutcracker"
+            ],
+            "tags": [
+              "nutcracker",
+              "nutcracker_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "princess_1",
+            "file": "gifts/princess_1.png",
+            "gifts": [
+              "princess"
+            ],
+            "tags": [
+              "princess",
+              "princess_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "princess_2",
+            "file": "gifts/princess_2.png",
+            "gifts": [
+              "princess"
+            ],
+            "tags": [
+              "princess",
+              "princess_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "princess_3",
+            "file": "gifts/princess_3.png",
+            "gifts": [
+              "princess"
+            ],
+            "tags": [
+              "princess",
+              "princess_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "gundam_1",
+            "file": "gifts/gundam_1.png",
+            "gifts": [
+              "gundam"
+            ],
+            "tags": [
+              "gundam",
+              "gundam_1"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "gundam_2",
+            "file": "gifts/gundam_2.png",
+            "gifts": [
+              "gundam"
+            ],
+            "tags": [
+              "gundam",
+              "gundam_2"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "gundam_3",
+            "file": "gifts/gundam_3.png",
+            "gifts": [
+              "gundam"
+            ],
+            "tags": [
+              "gundam",
+              "gundam_3"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "dollhouse_1",
+            "file": "gifts/dollhouse_1.png",
+            "gifts": [
+              "dollhouse"
+            ],
+            "tags": [
+              "dollhouse",
+              "dollhouse_1"
+            ],
+            "weight": 1
+          }
+        ]
+      }
+    ],
+    "accessories": [
+      {
+        "slot": "accessory_1",
+        "required": false,
+        "options": [
+          {
+            "id": "none",
+            "file": null,
+            "weight": 3
+          },
+          {
+            "id": "candy_1_acc_1",
+            "file": "accessories/candy_1_acc_1.png",
+            "requires": [
+              "candy_1"
+            ],
+            "gifts": [
+              "candy"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "candy_2_acc_1",
+            "file": "accessories/candy_2_acc_1.png",
+            "requires": [
+              "candy_2"
+            ],
+            "gifts": [
+              "candy"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "candy_3_acc_1",
+            "file": "accessories/candy_3_acc_1.png",
+            "requires": [
+              "candy_3"
+            ],
+            "gifts": [
+              "candy"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "cookie_1_acc_1",
+            "file": "accessories/cookie_1_acc_1.png",
+            "requires": [
+              "cookie_1"
+            ],
+            "gifts": [
+              "cookie"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "cookie_2_acc_1",
+            "file": "accessories/cookie_2_acc_1.png",
+            "requires": [
+              "cookie_2"
+            ],
+            "gifts": [
+              "cookie"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "cookie_3_acc_1",
+            "file": "accessories/cookie_3_acc_1.png",
+            "requires": [
+              "cookie_3"
+            ],
+            "gifts": [
+              "cookie"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gingerbread_1_acc_1",
+            "file": "accessories/gingerbread_1_acc_1.png",
+            "requires": [
+              "gingerbread_1"
+            ],
+            "gifts": [
+              "gingerbread"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gingerbread_2_acc_1",
+            "file": "accessories/gingerbread_2_acc_1.png",
+            "requires": [
+              "gingerbread_2"
+            ],
+            "gifts": [
+              "gingerbread"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gingerbread_3_acc_1",
+            "file": "accessories/gingerbread_3_acc_1.png",
+            "requires": [
+              "gingerbread_3"
+            ],
+            "gifts": [
+              "gingerbread"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gingerbread_4_acc_1",
+            "file": "accessories/gingerbread_4_acc_1.png",
+            "requires": [
+              "gingerbread_4"
+            ],
+            "gifts": [
+              "gingerbread"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "milk_1_acc_1",
+            "file": "accessories/milk_1_acc_1.png",
+            "requires": [
+              "milk_1"
+            ],
+            "gifts": [
+              "milk"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "milk_2_acc_1",
+            "file": "accessories/milk_2_acc_1.png",
+            "requires": [
+              "milk_2"
+            ],
+            "gifts": [
+              "milk"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "chocolate_1_acc_1",
+            "file": "accessories/chocolate_1_acc_1.png",
+            "requires": [
+              "chocolate_1"
+            ],
+            "gifts": [
+              "chocolate"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "mandarin_1_acc_1",
+            "file": "accessories/mandarin_1_acc_1.png",
+            "requires": [
+              "mandarin_1"
+            ],
+            "gifts": [
+              "mandarin"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "cookies_milk_1_acc_1",
+            "file": "accessories/cookies_milk_1_acc_1.png",
+            "requires": [
+              "cookies_milk_1"
+            ],
+            "gifts": [
+              "cookies_milk"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "soldier_1_acc_1",
+            "file": "accessories/soldier_1_acc_1.png",
+            "requires": [
+              "soldier_1"
+            ],
+            "gifts": [
+              "soldier"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "soldier_2_acc_1",
+            "file": "accessories/soldier_2_acc_1.png",
+            "requires": [
+              "soldier_2"
+            ],
+            "gifts": [
+              "soldier"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_1_acc_1",
+            "file": "accessories/doll_1_acc_1.png",
+            "requires": [
+              "doll_1"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_2_acc_1",
+            "file": "accessories/doll_2_acc_1.png",
+            "requires": [
+              "doll_2"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_3_acc_1",
+            "file": "accessories/doll_3_acc_1.png",
+            "requires": [
+              "doll_3"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_1_acc_1",
+            "file": "accessories/model_1_acc_1.png",
+            "requires": [
+              "model_1"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_2_acc_1",
+            "file": "accessories/model_2_acc_1.png",
+            "requires": [
+              "model_2"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_1_acc_1",
+            "file": "accessories/bear_1_acc_1.png",
+            "requires": [
+              "bear_1"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_2_acc_1",
+            "file": "accessories/bear_2_acc_1.png",
+            "requires": [
+              "bear_2"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_3_acc_1",
+            "file": "accessories/bear_3_acc_1.png",
+            "requires": [
+              "bear_3"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_4_acc_1",
+            "file": "accessories/bear_4_acc_1.png",
+            "requires": [
+              "bear_4"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_5_acc_1",
+            "file": "accessories/bear_5_acc_1.png",
+            "requires": [
+              "bear_5"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_1_acc_1",
+            "file": "accessories/fumo_1_acc_1.png",
+            "requires": [
+              "fumo_1"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_2_acc_1",
+            "file": "accessories/fumo_2_acc_1.png",
+            "requires": [
+              "fumo_2"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_3_acc_1",
+            "file": "accessories/fumo_3_acc_1.png",
+            "requires": [
+              "fumo_3"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_4_acc_1",
+            "file": "accessories/fumo_4_acc_1.png",
+            "requires": [
+              "fumo_4"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_5_acc_1",
+            "file": "accessories/fumo_5_acc_1.png",
+            "requires": [
+              "fumo_5"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "constructor_1_acc_1",
+            "file": "accessories/constructor_1_acc_1.png",
+            "requires": [
+              "constructor_1"
+            ],
+            "gifts": [
+              "constructor"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "constructor_2_acc_1",
+            "file": "accessories/constructor_2_acc_1.png",
+            "requires": [
+              "constructor_2"
+            ],
+            "gifts": [
+              "constructor"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "house_1_acc_1",
+            "file": "accessories/house_1_acc_1.png",
+            "requires": [
+              "house_1"
+            ],
+            "gifts": [
+              "house"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "house_2_acc_1",
+            "file": "accessories/house_2_acc_1.png",
+            "requires": [
+              "house_2"
+            ],
+            "gifts": [
+              "house"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "castle_1_acc_1",
+            "file": "accessories/castle_1_acc_1.png",
+            "requires": [
+              "castle_1"
+            ],
+            "gifts": [
+              "castle"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_1_acc_1",
+            "file": "accessories/plane_1_acc_1.png",
+            "requires": [
+              "plane_1"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_2_acc_1",
+            "file": "accessories/plane_2_acc_1.png",
+            "requires": [
+              "plane_2"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_3_acc_1",
+            "file": "accessories/plane_3_acc_1.png",
+            "requires": [
+              "plane_3"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_1_acc_1",
+            "file": "accessories/car_1_acc_1.png",
+            "requires": [
+              "car_1"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_2_acc_1",
+            "file": "accessories/car_2_acc_1.png",
+            "requires": [
+              "car_2"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_3_acc_1",
+            "file": "accessories/car_3_acc_1.png",
+            "requires": [
+              "car_3"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_1_acc_1",
+            "file": "accessories/ship_1_acc_1.png",
+            "requires": [
+              "ship_1"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_2_acc_1",
+            "file": "accessories/ship_2_acc_1.png",
+            "requires": [
+              "ship_2"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_3_acc_1",
+            "file": "accessories/ship_3_acc_1.png",
+            "requires": [
+              "ship_3"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "nutcracker_1_acc_1",
+            "file": "accessories/nutcracker_1_acc_1.png",
+            "requires": [
+              "nutcracker_1"
+            ],
+            "gifts": [
+              "nutcracker"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_1_acc_1",
+            "file": "accessories/princess_1_acc_1.png",
+            "requires": [
+              "princess_1"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_2_acc_1",
+            "file": "accessories/princess_2_acc_1.png",
+            "requires": [
+              "princess_2"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_3_acc_1",
+            "file": "accessories/princess_3_acc_1.png",
+            "requires": [
+              "princess_3"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_1_acc_1",
+            "file": "accessories/gundam_1_acc_1.png",
+            "requires": [
+              "gundam_1"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_2_acc_1",
+            "file": "accessories/gundam_2_acc_1.png",
+            "requires": [
+              "gundam_2"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_3_acc_1",
+            "file": "accessories/gundam_3_acc_1.png",
+            "requires": [
+              "gundam_3"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "dollhouse_1_acc_1",
+            "file": "accessories/dollhouse_1_acc_1.png",
+            "requires": [
+              "dollhouse_1"
+            ],
+            "gifts": [
+              "dollhouse"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "candy_1_acc_2",
+            "file": "accessories/candy_1_acc_2.png",
+            "requires": [
+              "candy_1"
+            ],
+            "gifts": [
+              "candy"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "candy_2_acc_2",
+            "file": "accessories/candy_2_acc_2.png",
+            "requires": [
+              "candy_2"
+            ],
+            "gifts": [
+              "candy"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "candy_3_acc_2",
+            "file": "accessories/candy_3_acc_2.png",
+            "requires": [
+              "candy_3"
+            ],
+            "gifts": [
+              "candy"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "cookie_1_acc_2",
+            "file": "accessories/cookie_1_acc_2.png",
+            "requires": [
+              "cookie_1"
+            ],
+            "gifts": [
+              "cookie"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "cookie_2_acc_2",
+            "file": "accessories/cookie_2_acc_2.png",
+            "requires": [
+              "cookie_2"
+            ],
+            "gifts": [
+              "cookie"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "cookie_3_acc_2",
+            "file": "accessories/cookie_3_acc_2.png",
+            "requires": [
+              "cookie_3"
+            ],
+            "gifts": [
+              "cookie"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gingerbread_1_acc_2",
+            "file": "accessories/gingerbread_1_acc_2.png",
+            "requires": [
+              "gingerbread_1"
+            ],
+            "gifts": [
+              "gingerbread"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gingerbread_2_acc_2",
+            "file": "accessories/gingerbread_2_acc_2.png",
+            "requires": [
+              "gingerbread_2"
+            ],
+            "gifts": [
+              "gingerbread"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gingerbread_3_acc_2",
+            "file": "accessories/gingerbread_3_acc_2.png",
+            "requires": [
+              "gingerbread_3"
+            ],
+            "gifts": [
+              "gingerbread"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gingerbread_4_acc_2",
+            "file": "accessories/gingerbread_4_acc_2.png",
+            "requires": [
+              "gingerbread_4"
+            ],
+            "gifts": [
+              "gingerbread"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "milk_1_acc_2",
+            "file": "accessories/milk_1_acc_2.png",
+            "requires": [
+              "milk_1"
+            ],
+            "gifts": [
+              "milk"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "milk_2_acc_2",
+            "file": "accessories/milk_2_acc_2.png",
+            "requires": [
+              "milk_2"
+            ],
+            "gifts": [
+              "milk"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "chocolate_1_acc_2",
+            "file": "accessories/chocolate_1_acc_2.png",
+            "requires": [
+              "chocolate_1"
+            ],
+            "gifts": [
+              "chocolate"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "mandarin_1_acc_2",
+            "file": "accessories/mandarin_1_acc_2.png",
+            "requires": [
+              "mandarin_1"
+            ],
+            "gifts": [
+              "mandarin"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "cookies_milk_1_acc_2",
+            "file": "accessories/cookies_milk_1_acc_2.png",
+            "requires": [
+              "cookies_milk_1"
+            ],
+            "gifts": [
+              "cookies_milk"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "soldier_1_acc_3",
+            "file": "accessories/soldier_1_acc_3.png",
+            "requires": [
+              "soldier_1"
+            ],
+            "gifts": [
+              "soldier"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "soldier_2_acc_3",
+            "file": "accessories/soldier_2_acc_3.png",
+            "requires": [
+              "soldier_2"
+            ],
+            "gifts": [
+              "soldier"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_1_acc_3",
+            "file": "accessories/doll_1_acc_3.png",
+            "requires": [
+              "doll_1"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_2_acc_3",
+            "file": "accessories/doll_2_acc_3.png",
+            "requires": [
+              "doll_2"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_3_acc_3",
+            "file": "accessories/doll_3_acc_3.png",
+            "requires": [
+              "doll_3"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_1_acc_5",
+            "file": "accessories/doll_1_acc_5.png",
+            "requires": [
+              "doll_1"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_2_acc_5",
+            "file": "accessories/doll_2_acc_5.png",
+            "requires": [
+              "doll_2"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_3_acc_5",
+            "file": "accessories/doll_3_acc_5.png",
+            "requires": [
+              "doll_3"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_1_acc_3",
+            "file": "accessories/model_1_acc_3.png",
+            "requires": [
+              "model_1"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_2_acc_3",
+            "file": "accessories/model_2_acc_3.png",
+            "requires": [
+              "model_2"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_1_acc_5",
+            "file": "accessories/model_1_acc_5.png",
+            "requires": [
+              "model_1"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_2_acc_5",
+            "file": "accessories/model_2_acc_5.png",
+            "requires": [
+              "model_2"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_1_acc_3",
+            "file": "accessories/bear_1_acc_3.png",
+            "requires": [
+              "bear_1"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_2_acc_3",
+            "file": "accessories/bear_2_acc_3.png",
+            "requires": [
+              "bear_2"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_3_acc_3",
+            "file": "accessories/bear_3_acc_3.png",
+            "requires": [
+              "bear_3"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_4_acc_3",
+            "file": "accessories/bear_4_acc_3.png",
+            "requires": [
+              "bear_4"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_5_acc_3",
+            "file": "accessories/bear_5_acc_3.png",
+            "requires": [
+              "bear_5"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_1_acc_3",
+            "file": "accessories/fumo_1_acc_3.png",
+            "requires": [
+              "fumo_1"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_2_acc_3",
+            "file": "accessories/fumo_2_acc_3.png",
+            "requires": [
+              "fumo_2"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_3_acc_3",
+            "file": "accessories/fumo_3_acc_3.png",
+            "requires": [
+              "fumo_3"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_4_acc_3",
+            "file": "accessories/fumo_4_acc_3.png",
+            "requires": [
+              "fumo_4"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_5_acc_3",
+            "file": "accessories/fumo_5_acc_3.png",
+            "requires": [
+              "fumo_5"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_1_acc_5",
+            "file": "accessories/fumo_1_acc_5.png",
+            "requires": [
+              "fumo_1"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_2_acc_5",
+            "file": "accessories/fumo_2_acc_5.png",
+            "requires": [
+              "fumo_2"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_3_acc_5",
+            "file": "accessories/fumo_3_acc_5.png",
+            "requires": [
+              "fumo_3"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_4_acc_5",
+            "file": "accessories/fumo_4_acc_5.png",
+            "requires": [
+              "fumo_4"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_5_acc_5",
+            "file": "accessories/fumo_5_acc_5.png",
+            "requires": [
+              "fumo_5"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "constructor_1_acc_3",
+            "file": "accessories/constructor_1_acc_3.png",
+            "requires": [
+              "constructor_1"
+            ],
+            "gifts": [
+              "constructor"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "constructor_2_acc_3",
+            "file": "accessories/constructor_2_acc_3.png",
+            "requires": [
+              "constructor_2"
+            ],
+            "gifts": [
+              "constructor"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "house_1_acc_3",
+            "file": "accessories/house_1_acc_3.png",
+            "requires": [
+              "house_1"
+            ],
+            "gifts": [
+              "house"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "house_2_acc_3",
+            "file": "accessories/house_2_acc_3.png",
+            "requires": [
+              "house_2"
+            ],
+            "gifts": [
+              "house"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "castle_1_acc_3",
+            "file": "accessories/castle_1_acc_3.png",
+            "requires": [
+              "castle_1"
+            ],
+            "gifts": [
+              "castle"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_1_acc_3",
+            "file": "accessories/plane_1_acc_3.png",
+            "requires": [
+              "plane_1"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_2_acc_3",
+            "file": "accessories/plane_2_acc_3.png",
+            "requires": [
+              "plane_2"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_3_acc_3",
+            "file": "accessories/plane_3_acc_3.png",
+            "requires": [
+              "plane_3"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_1_acc_3",
+            "file": "accessories/car_1_acc_3.png",
+            "requires": [
+              "car_1"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_2_acc_3",
+            "file": "accessories/car_2_acc_3.png",
+            "requires": [
+              "car_2"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_3_acc_3",
+            "file": "accessories/car_3_acc_3.png",
+            "requires": [
+              "car_3"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_1_acc_3",
+            "file": "accessories/ship_1_acc_3.png",
+            "requires": [
+              "ship_1"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_2_acc_3",
+            "file": "accessories/ship_2_acc_3.png",
+            "requires": [
+              "ship_2"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_3_acc_3",
+            "file": "accessories/ship_3_acc_3.png",
+            "requires": [
+              "ship_3"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "nutcracker_1_acc_3",
+            "file": "accessories/nutcracker_1_acc_3.png",
+            "requires": [
+              "nutcracker_1"
+            ],
+            "gifts": [
+              "nutcracker"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "nutcracker_1_acc_5",
+            "file": "accessories/nutcracker_1_acc_5.png",
+            "requires": [
+              "nutcracker_1"
+            ],
+            "gifts": [
+              "nutcracker"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_1_acc_3",
+            "file": "accessories/princess_1_acc_3.png",
+            "requires": [
+              "princess_1"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_2_acc_3",
+            "file": "accessories/princess_2_acc_3.png",
+            "requires": [
+              "princess_2"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_3_acc_3",
+            "file": "accessories/princess_3_acc_3.png",
+            "requires": [
+              "princess_3"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_1_acc_3",
+            "file": "accessories/gundam_1_acc_3.png",
+            "requires": [
+              "gundam_1"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_2_acc_3",
+            "file": "accessories/gundam_2_acc_3.png",
+            "requires": [
+              "gundam_2"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_3_acc_3",
+            "file": "accessories/gundam_3_acc_3.png",
+            "requires": [
+              "gundam_3"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_1_acc_5",
+            "file": "accessories/gundam_1_acc_5.png",
+            "requires": [
+              "gundam_1"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_2_acc_5",
+            "file": "accessories/gundam_2_acc_5.png",
+            "requires": [
+              "gundam_2"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_3_acc_5",
+            "file": "accessories/gundam_3_acc_5.png",
+            "requires": [
+              "gundam_3"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "dollhouse_1_acc_3",
+            "file": "accessories/dollhouse_1_acc_3.png",
+            "requires": [
+              "dollhouse_1"
+            ],
+            "gifts": [
+              "dollhouse"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_1"
+            ],
+            "weight": 2
+          }
+        ]
+      },
+      {
+        "slot": "accessory_2",
+        "required": false,
+        "options": [
+          {
+            "id": "none",
+            "file": null,
+            "weight": 3
+          },
+          {
+            "id": "soldier_1_acc_2",
+            "file": "accessories/soldier_1_acc_2.png",
+            "requires": [
+              "soldier_1"
+            ],
+            "gifts": [
+              "soldier"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "soldier_2_acc_2",
+            "file": "accessories/soldier_2_acc_2.png",
+            "requires": [
+              "soldier_2"
+            ],
+            "gifts": [
+              "soldier"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_1_acc_2",
+            "file": "accessories/doll_1_acc_2.png",
+            "requires": [
+              "doll_1"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_2_acc_2",
+            "file": "accessories/doll_2_acc_2.png",
+            "requires": [
+              "doll_2"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_3_acc_2",
+            "file": "accessories/doll_3_acc_2.png",
+            "requires": [
+              "doll_3"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_1_acc_2",
+            "file": "accessories/model_1_acc_2.png",
+            "requires": [
+              "model_1"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_2_acc_2",
+            "file": "accessories/model_2_acc_2.png",
+            "requires": [
+              "model_2"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_1_acc_2",
+            "file": "accessories/bear_1_acc_2.png",
+            "requires": [
+              "bear_1"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_2_acc_2",
+            "file": "accessories/bear_2_acc_2.png",
+            "requires": [
+              "bear_2"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_3_acc_2",
+            "file": "accessories/bear_3_acc_2.png",
+            "requires": [
+              "bear_3"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_4_acc_2",
+            "file": "accessories/bear_4_acc_2.png",
+            "requires": [
+              "bear_4"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_5_acc_2",
+            "file": "accessories/bear_5_acc_2.png",
+            "requires": [
+              "bear_5"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_1_acc_2",
+            "file": "accessories/fumo_1_acc_2.png",
+            "requires": [
+              "fumo_1"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_2_acc_2",
+            "file": "accessories/fumo_2_acc_2.png",
+            "requires": [
+              "fumo_2"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_3_acc_2",
+            "file": "accessories/fumo_3_acc_2.png",
+            "requires": [
+              "fumo_3"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_4_acc_2",
+            "file": "accessories/fumo_4_acc_2.png",
+            "requires": [
+              "fumo_4"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_5_acc_2",
+            "file": "accessories/fumo_5_acc_2.png",
+            "requires": [
+              "fumo_5"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "constructor_1_acc_2",
+            "file": "accessories/constructor_1_acc_2.png",
+            "requires": [
+              "constructor_1"
+            ],
+            "gifts": [
+              "constructor"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "constructor_2_acc_2",
+            "file": "accessories/constructor_2_acc_2.png",
+            "requires": [
+              "constructor_2"
+            ],
+            "gifts": [
+              "constructor"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "house_1_acc_2",
+            "file": "accessories/house_1_acc_2.png",
+            "requires": [
+              "house_1"
+            ],
+            "gifts": [
+              "house"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "house_2_acc_2",
+            "file": "accessories/house_2_acc_2.png",
+            "requires": [
+              "house_2"
+            ],
+            "gifts": [
+              "house"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "castle_1_acc_2",
+            "file": "accessories/castle_1_acc_2.png",
+            "requires": [
+              "castle_1"
+            ],
+            "gifts": [
+              "castle"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_1_acc_2",
+            "file": "accessories/plane_1_acc_2.png",
+            "requires": [
+              "plane_1"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_2_acc_2",
+            "file": "accessories/plane_2_acc_2.png",
+            "requires": [
+              "plane_2"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_3_acc_2",
+            "file": "accessories/plane_3_acc_2.png",
+            "requires": [
+              "plane_3"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_1_acc_2",
+            "file": "accessories/car_1_acc_2.png",
+            "requires": [
+              "car_1"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_2_acc_2",
+            "file": "accessories/car_2_acc_2.png",
+            "requires": [
+              "car_2"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_3_acc_2",
+            "file": "accessories/car_3_acc_2.png",
+            "requires": [
+              "car_3"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_1_acc_2",
+            "file": "accessories/ship_1_acc_2.png",
+            "requires": [
+              "ship_1"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_2_acc_2",
+            "file": "accessories/ship_2_acc_2.png",
+            "requires": [
+              "ship_2"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_3_acc_2",
+            "file": "accessories/ship_3_acc_2.png",
+            "requires": [
+              "ship_3"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "nutcracker_1_acc_2",
+            "file": "accessories/nutcracker_1_acc_2.png",
+            "requires": [
+              "nutcracker_1"
+            ],
+            "gifts": [
+              "nutcracker"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_1_acc_2",
+            "file": "accessories/princess_1_acc_2.png",
+            "requires": [
+              "princess_1"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_2_acc_2",
+            "file": "accessories/princess_2_acc_2.png",
+            "requires": [
+              "princess_2"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_3_acc_2",
+            "file": "accessories/princess_3_acc_2.png",
+            "requires": [
+              "princess_3"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_1_acc_2",
+            "file": "accessories/gundam_1_acc_2.png",
+            "requires": [
+              "gundam_1"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_2_acc_2",
+            "file": "accessories/gundam_2_acc_2.png",
+            "requires": [
+              "gundam_2"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_3_acc_2",
+            "file": "accessories/gundam_3_acc_2.png",
+            "requires": [
+              "gundam_3"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "dollhouse_1_acc_2",
+            "file": "accessories/dollhouse_1_acc_2.png",
+            "requires": [
+              "dollhouse_1"
+            ],
+            "gifts": [
+              "dollhouse"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "soldier_1_acc_4",
+            "file": "accessories/soldier_1_acc_4.png",
+            "requires": [
+              "soldier_1"
+            ],
+            "gifts": [
+              "soldier"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "soldier_2_acc_4",
+            "file": "accessories/soldier_2_acc_4.png",
+            "requires": [
+              "soldier_2"
+            ],
+            "gifts": [
+              "soldier"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_1_acc_4",
+            "file": "accessories/doll_1_acc_4.png",
+            "requires": [
+              "doll_1"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_2_acc_4",
+            "file": "accessories/doll_2_acc_4.png",
+            "requires": [
+              "doll_2"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "doll_3_acc_4",
+            "file": "accessories/doll_3_acc_4.png",
+            "requires": [
+              "doll_3"
+            ],
+            "gifts": [
+              "doll"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_1_acc_4",
+            "file": "accessories/model_1_acc_4.png",
+            "requires": [
+              "model_1"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "model_2_acc_4",
+            "file": "accessories/model_2_acc_4.png",
+            "requires": [
+              "model_2"
+            ],
+            "gifts": [
+              "model"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_1_acc_4",
+            "file": "accessories/bear_1_acc_4.png",
+            "requires": [
+              "bear_1"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_2_acc_4",
+            "file": "accessories/bear_2_acc_4.png",
+            "requires": [
+              "bear_2"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_3_acc_4",
+            "file": "accessories/bear_3_acc_4.png",
+            "requires": [
+              "bear_3"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_4_acc_4",
+            "file": "accessories/bear_4_acc_4.png",
+            "requires": [
+              "bear_4"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "bear_5_acc_4",
+            "file": "accessories/bear_5_acc_4.png",
+            "requires": [
+              "bear_5"
+            ],
+            "gifts": [
+              "bear"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_1_acc_4",
+            "file": "accessories/fumo_1_acc_4.png",
+            "requires": [
+              "fumo_1"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_2_acc_4",
+            "file": "accessories/fumo_2_acc_4.png",
+            "requires": [
+              "fumo_2"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_3_acc_4",
+            "file": "accessories/fumo_3_acc_4.png",
+            "requires": [
+              "fumo_3"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_4_acc_4",
+            "file": "accessories/fumo_4_acc_4.png",
+            "requires": [
+              "fumo_4"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "fumo_5_acc_4",
+            "file": "accessories/fumo_5_acc_4.png",
+            "requires": [
+              "fumo_5"
+            ],
+            "gifts": [
+              "fumo"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "constructor_1_acc_4",
+            "file": "accessories/constructor_1_acc_4.png",
+            "requires": [
+              "constructor_1"
+            ],
+            "gifts": [
+              "constructor"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "constructor_2_acc_4",
+            "file": "accessories/constructor_2_acc_4.png",
+            "requires": [
+              "constructor_2"
+            ],
+            "gifts": [
+              "constructor"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "house_1_acc_4",
+            "file": "accessories/house_1_acc_4.png",
+            "requires": [
+              "house_1"
+            ],
+            "gifts": [
+              "house"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "house_2_acc_4",
+            "file": "accessories/house_2_acc_4.png",
+            "requires": [
+              "house_2"
+            ],
+            "gifts": [
+              "house"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "castle_1_acc_4",
+            "file": "accessories/castle_1_acc_4.png",
+            "requires": [
+              "castle_1"
+            ],
+            "gifts": [
+              "castle"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_1_acc_4",
+            "file": "accessories/plane_1_acc_4.png",
+            "requires": [
+              "plane_1"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_2_acc_4",
+            "file": "accessories/plane_2_acc_4.png",
+            "requires": [
+              "plane_2"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "plane_3_acc_4",
+            "file": "accessories/plane_3_acc_4.png",
+            "requires": [
+              "plane_3"
+            ],
+            "gifts": [
+              "plane"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_1_acc_4",
+            "file": "accessories/car_1_acc_4.png",
+            "requires": [
+              "car_1"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_2_acc_4",
+            "file": "accessories/car_2_acc_4.png",
+            "requires": [
+              "car_2"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "car_3_acc_4",
+            "file": "accessories/car_3_acc_4.png",
+            "requires": [
+              "car_3"
+            ],
+            "gifts": [
+              "car"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_1_acc_4",
+            "file": "accessories/ship_1_acc_4.png",
+            "requires": [
+              "ship_1"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_2_acc_4",
+            "file": "accessories/ship_2_acc_4.png",
+            "requires": [
+              "ship_2"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "ship_3_acc_4",
+            "file": "accessories/ship_3_acc_4.png",
+            "requires": [
+              "ship_3"
+            ],
+            "gifts": [
+              "ship"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "nutcracker_1_acc_4",
+            "file": "accessories/nutcracker_1_acc_4.png",
+            "requires": [
+              "nutcracker_1"
+            ],
+            "gifts": [
+              "nutcracker"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_1_acc_4",
+            "file": "accessories/princess_1_acc_4.png",
+            "requires": [
+              "princess_1"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_2_acc_4",
+            "file": "accessories/princess_2_acc_4.png",
+            "requires": [
+              "princess_2"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "princess_3_acc_4",
+            "file": "accessories/princess_3_acc_4.png",
+            "requires": [
+              "princess_3"
+            ],
+            "gifts": [
+              "princess"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_1_acc_4",
+            "file": "accessories/gundam_1_acc_4.png",
+            "requires": [
+              "gundam_1"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_2_acc_4",
+            "file": "accessories/gundam_2_acc_4.png",
+            "requires": [
+              "gundam_2"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "gundam_3_acc_4",
+            "file": "accessories/gundam_3_acc_4.png",
+            "requires": [
+              "gundam_3"
+            ],
+            "gifts": [
+              "gundam"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          },
+          {
+            "id": "dollhouse_1_acc_4",
+            "file": "accessories/dollhouse_1_acc_4.png",
+            "requires": [
+              "dollhouse_1"
+            ],
+            "gifts": [
+              "dollhouse"
+            ],
+            "rarities": [
+              "common",
+              "uncommon",
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "tags": [
+              "acc_2"
+            ],
+            "weight": 2
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "slot": "sparkles",
+        "required": false,
+        "options": [
+          {
+            "id": "none",
+            "file": null,
+            "weight": 4
+          },
+          {
+            "id": "sparks_1",
+            "file": "effects/sparks_1.png",
+            "rarities": [
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 3
+          },
+          {
+            "id": "sparks_2",
+            "file": "effects/sparks_2.png",
+            "rarities": [
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 3
+          },
+          {
+            "id": "sparks_3",
+            "file": "effects/sparks_3.png",
+            "rarities": [
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 3
+          },
+          {
+            "id": "sparks_4",
+            "file": "effects/sparks_4.png",
+            "rarities": [
+              "ultimate"
+            ],
+            "weight": 3
+          },
+          {
+            "id": "sparks_5",
+            "file": "effects/sparks_5.png",
+            "rarities": [
+              "rare",
+              "epic",
+              "legendary",
+              "ultimate"
+            ],
+            "weight": 3
+          }
+        ]
+      }
+    ],
+    "frames": [
+      {
+        "slot": "frame",
+        "required": true,
+        "options": [
+          {
+            "id": "common",
+            "file": "frames/common.png",
+            "rarities": [
+              "common"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "uncommon",
+            "file": "frames/uncommon.png",
+            "rarities": [
+              "uncommon"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "rare",
+            "file": "frames/rare.png",
+            "rarities": [
+              "rare"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "epic",
+            "file": "frames/epic.png",
+            "rarities": [
+              "epic"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "legendary",
+            "file": "frames/legendary.png",
+            "rarities": [
+              "legendary"
+            ],
+            "weight": 1
+          },
+          {
+            "id": "ultimate",
+            "file": "frames/ultimate.png",
+            "rarities": [
+              "ultimate"
+            ],
+            "weight": 1
+          }
+        ]
+      }
+    ]
+  }
+}

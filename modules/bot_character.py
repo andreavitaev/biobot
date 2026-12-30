@@ -60,6 +60,7 @@ def _bw_read_dictionary(data):
     praise = set(cfg["похвала"]) | {("хорош",), ("хорошая",), ("хороший",), ("солнышко",)}
     cfg["индекс"] = {}
     for order, (keys, answers) in enumerate(cfg["правила"]):
+        answers = frozenset(answers)
         for phrase in dict.fromkeys(keys):
             entry = (phrase in praise, order, phrase, answers)
             cfg["индекс"].setdefault(phrase[0], []).append(entry)
@@ -296,6 +297,7 @@ class BotCharacter:
         self.lock = threading.RLock()
         self.cache = {}
         self.spoken = {}
+        self.history = {}  # chat_id → блокировка, последние отправки, границы кругов
         self.get_morph = get_morph
         self.normal = lru_cache(maxsize=2048)(self._normal)
 
@@ -336,12 +338,12 @@ class BotCharacter:
                 return entry.normal_form.casefold().replace("ё", "е"), pos
             return "", pos or ""
         except Exception as error:
-            # Сохраняем точное распознавание собственных ключей при сбое словаря.
+
             self.report("modules.bot_character.morph", error)
             return "", ""
 
-    # = Выбор реакции =
-    def choose(self, message, rp=None):
+    # = Подходящие реакции =
+    def _matching_answers(self, message, rp=None):
         if not self.live_sender(message) or not self.phrases_on(message.chat.id):
             return
         raw, entities = self.extract(message)
@@ -354,6 +356,11 @@ class BotCharacter:
             self.refresh()
             bot_id, bot_title, bot_username = self.identity()
         direct = bool(bot_id and getattr(author, "id", None) == bot_id)
+        if (not reply and message.chat.type == "private"
+                and message.chat.id == message.from_user.id):
+            if rp is None:
+                rp = self.parse_rp(raw, message.from_user.id)
+            direct = not rp[0]
         cfg = self.dictionary()
         if not cfg:
             return
@@ -367,7 +374,7 @@ class BotCharacter:
         if rp[0]:
             if reply and not direct:
                 return
-            # В РП и МРП «бот» и «био» могут быть просто префиксами.
+
             text = self.strip_prefix(text.partition("\n")[0])
             if re.match(r"^(?:id)?\d+(?:\s|$)", rp[1] or "", re.I):
                 return
@@ -382,43 +389,61 @@ class BotCharacter:
         hits.sort(key=lambda hit: (hit[2], hit[3], hit[0], -len(hit[4])))
         for i, j, positive, order, phrase, answers in hits:
             if _bw_directed(words, cuts, stops, direct, i, j, phrase, covered, self.normal):
-                return random.choice(answers)
+                return answers
 
-    # = Отправка ответа =
+    # = Выбор без повторов и отправка =
     def retort(self, message, rp=None):
-        key = None
-        sent = None
+        key = sent = None
         try:
-            answer = self.choose(message,rp)
-            if not answer or self.blocked(message.from_user.id):
+            answers = self._matching_answers(message, rp)
+            if not answers or self.blocked(message.from_user.id):
                 return False
+            cid = message.chat.id
             with self.lock:
-                tag = (message.chat.id,message.message_id)
+                tag = (cid, message.message_id)
                 if tag in self.spoken:
                     return True
                 key = tag
                 self.spoken[key] = 1
-                if len(self.spoken)>1024:
+                if len(self.spoken) > 1024:
                     self.spoken.pop(next(iter(self.spoken)))
-            kind,value,caption = answer
-            options = {}
-            if getattr(message,"message_thread_id",None):
-                options["message_thread_id"] = message.message_thread_id
-            if kind=="text":
-                sent = self.bot.reply_to(message,self.escape(value),parse_mode="HTML",**options)
-            else:
-                options["reply_to_message_id"] = message.message_id
-                if caption:
-                    options.update(caption=self.escape(caption),parse_mode="HTML")
-                sent = getattr(self.bot,"send_"+kind)(message.chat.id,value,**options)
-            return True
+                if cid not in self.history:
+                    self.history[cid] = (threading.Lock(), {}, {})
+                gate, used, rounds = self.history[cid]
+
+            with gate:
+                if not self.phrases_on(cid):
+                    return False
+                start = rounds.get(answers, 0)
+                available = [a for a in answers if used.get(a, 0) <= start]
+                if not available:
+
+                    start = max(used[a] for a in answers)
+                    available = [a for a in answers if used[a] != start] or list(answers)
+                answer = random.choice(available)
+                kind, value, caption = answer
+                options = {}
+                if getattr(message, "message_thread_id", None):
+                    options["message_thread_id"] = message.message_thread_id
+                if kind == "text":
+                    sent = self.bot.reply_to(message, self.escape(value), parse_mode="HTML",
+                                             _no_pm_fallback=True, **options)
+                else:
+                    options["reply_to_message_id"] = message.message_id
+                    if caption:
+                        options.update(caption=self.escape(caption), parse_mode="HTML")
+                    sent = getattr(self.bot, "send_" + kind)(cid, value, **options)
+                if sent:
+                    used[answer] = max(used.values(), default=0) + 1
+                    rounds[answers] = start
+                return True
         except Exception as exc:
             self.report("modules.bot_character.reply", exc)
             return key is not None  # не запускать РП вместо неотправленной реплики
         finally:
-            if key is not None and sent is None:
+            if key is not None and not sent:
                 with self.lock:
-                    self.spoken.pop(key,None)
+                    self.spoken.pop(key, None)
 
 # = Регистрация экземпляра для одного бота =
 def register(**services):

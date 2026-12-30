@@ -11,10 +11,12 @@ import shutil
 import base64
 import random
 import atexit
+import secrets
 import zipfile
 import logging
 import sqlite3
 import hashlib
+import inspect
 import calendar
 import itertools
 import functools
@@ -22,13 +24,15 @@ import threading
 import traceback
 import unicodedata
 import urllib.parse
+import importlib.util
 import urllib.request
+from pathlib import Path
 import html as html_lib
 from dataclasses import dataclass
-from contextlib import nullcontext
 from typing import Optional, Tuple, List, Dict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from contextlib import contextmanager, nullcontext, closing
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import telebot
@@ -84,7 +88,7 @@ OWNER_ID = CREATOR_ID
 
 # ССЫЛКИ
 #        Страницы и чаты
-URL_TIMEZONE_LIST = ""  # Список доступных чсп
+URL_TIMEZONE_LIST = "https://andreavitaev.github.io/biobot/time_zones/"  # Список доступных чсп
 URL_TIMER_HELP = "https://teletype.in/@biowar/commands#WQe1"     # Подробнее об управлении таймерами
 URL_AUTODELETE_HELP = "https://teletype.in/@biowar/commands#pcBQ"  # Подробнее об автоудалении и его настройке
 IRIS_BOT_LINK = "http://t.me/iris_cm_bot"
@@ -96,17 +100,57 @@ URL_AGENTS_COMMANDS = ""  # Справочник технических кома
 URL_BOT_VARIABLES = ""  # Ссылка на переменные параметров бота
 URL_LAST_PATCH = ""  # Ссылка на последний пост-патч
 
+URL_NEW_YEAR_COMMANDS = "https://andreavitaev.github.io/biobot/new_year_event/"  # Список команд новогоднего события
+
 #        Миниатюры
-INLINE_THUMB_LAB_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/lab.png?v=2"
-INLINE_THUMB_BAL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/balance.png?v=2"
-INLINE_THUMB_CALC_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/calculate.png?v=2"
-INLINE_THUMB_CORP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/corp.png?v=2"
-INLINE_THUMB_INFECT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/infect.png?v=2"
-INLINE_THUMB_RP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/rp.png?v=2"
-INLINE_THUMB_DUEL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/duel.png?v=2"
-INLINE_THUMB_PROFILE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/profile.png?v=2"  
-#        Запасная миниатюра / заглушка
-INLINE_THUMB_DEFAULT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/tech.works.png?v=2"
+INLINE_THUMB_LAB_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/lab.png?v=3"
+INLINE_THUMB_BAL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/balance.png?v=3"
+INLINE_THUMB_CALC_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/calculate.png?v=3"
+INLINE_THUMB_CORP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/corp.png?v=3"
+INLINE_THUMB_INFECT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/infect.png?v=3"
+INLINE_THUMB_RP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/rp.png?v=3"
+INLINE_THUMB_DUEL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/duel.png?v=3"
+INLINE_THUMB_PROFILE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/image/profile.png?v=3"  
+#                   новогодние варианты обычных карточек.
+INLINE_THUMB_NEW_YEAR_LAB_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_lab.png?v=2"
+INLINE_THUMB_NEW_YEAR_BAL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_bal.png?v=2"
+INLINE_THUMB_NEW_YEAR_CALC_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_calc.png?v=2"
+INLINE_THUMB_NEW_YEAR_CORP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_corp.png?v=2"
+INLINE_THUMB_NEW_YEAR_INFECT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_infect.png?v=2"
+INLINE_THUMB_NEW_YEAR_RP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_rp.png?v=2"
+INLINE_THUMB_NEW_YEAR_DUEL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_duel.png?v=2"
+INLINE_THUMB_NEW_YEAR_PROFILE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_profile.png?v=2"
+INLINE_THUMB_WORKSHOP_URL = ""
+#                   новогоднее событие
+INLINE_THUMB_GIFT_CANDY_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_candy.png?v=2"
+INLINE_THUMB_GIFT_COOKIE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_cookie.png?v=2"
+INLINE_THUMB_GIFT_GINGERBREAD_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_gingerbread.png?v=2"
+INLINE_THUMB_GIFT_MILK_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_milk.png?v=2"
+INLINE_THUMB_GIFT_CHOCOLATE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_chocolate.png?v=2"
+INLINE_THUMB_GIFT_MANDARIN_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_mandarin.png?v=2"
+INLINE_THUMB_GIFT_SOLDIER_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_soldier.png?v=2"
+INLINE_THUMB_GIFT_DOLL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_doll.png?v=2"
+INLINE_THUMB_GIFT_MODEL_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_model.png?v=2"
+INLINE_THUMB_GIFT_BEAR_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_bear.png?v=2"
+INLINE_THUMB_GIFT_FUMO_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_fumo.png?v=2"
+INLINE_THUMB_GIFT_CONSTRUCTOR_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_constructor.png?v=2"
+INLINE_THUMB_GIFT_HOUSE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_house.png?v=2"
+INLINE_THUMB_GIFT_CASTLE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_castle.png?v=2"
+INLINE_THUMB_GIFT_PLANE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_plane.png?v=2"
+INLINE_THUMB_GIFT_CAR_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_car.png?v=2"
+INLINE_THUMB_GIFT_SHIP_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_ship.png?v=2"
+INLINE_THUMB_GIFT_COOKIES_MILK_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_cookies_milk.png?v=2"
+INLINE_THUMB_GIFT_NUTCRACKER_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_nutcracker.png?v=2"
+INLINE_THUMB_GIFT_PRINCESS_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_princess.png?v=2"
+INLINE_THUMB_GIFT_GUNDAM_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_gundam.png?v=2"
+INLINE_THUMB_GIFT_DOLLHOUSE_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_dollhouse.png?v=2"
+INLINE_THUMB_GIFT_RANDOM_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/gift_random.png?v=2"
+INLINE_THUMB_GIFT_COAL_URL = ""
+
+#                   Запасная миниатюра / заглушка
+INLINE_THUMB_DEFAULT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/tech.works.png?v=3"
+#                   Новогодняя версия заглушки
+INLINE_THUMB_NEW_YEAR_DEFAULT_URL = "https://raw.githubusercontent.com/andreavitaev/biobot/refs/heads/image/new_year_event/new_year_tech.works.png?v=2"
 
 # PATHS / DB
 ONLINE_TTL_SECONDS = 60  # онлайн по последней активности с ботом
@@ -115,6 +159,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "bio_war.db")
 DELETED_DB_PATH = os.path.join(DATA_DIR, "deleted_labs.db")
+NEW_YEAR_DB_PATH = os.path.join(DATA_DIR, "new_year_event.db")
+DELETED_CHATS_DB_PATH = os.path.join(DATA_DIR, "deleted_chats.db")
 OLD_DATA_DIR = os.path.join(BASE_DIR, "old_data")
 OLD_DB_PATH = os.path.join(OLD_DATA_DIR, "bio_war.db")
 OLD_DB_WAL_PATH = OLD_DB_PATH + "-wal"
@@ -127,6 +173,8 @@ DB_IMPORTS_DIR = os.path.join(DATA_DIR, "db_imports")
 DB_BACKUP_MAIN_PATH = os.path.join(DB_BACKUP_DIR, "bio_war_backup.db")
 DB_BACKUP_MAIN_WAL_PATH = DB_BACKUP_MAIN_PATH + "-wal"
 DB_BACKUP_DELETED_PATH = os.path.join(DB_BACKUP_DIR, "deleted_labs_backup.db")
+DB_BACKUP_EVENT_PATH = os.path.join(DB_BACKUP_DIR, "new_year_event_backup.db")
+DB_BACKUP_CHATS_PATH = os.path.join(DB_BACKUP_DIR, "deleted_chats_backup.db")
 
 os.makedirs(DB_EXPORTS_DIR, exist_ok=True)
 os.makedirs(DB_BACKUP_DIR, exist_ok=True)
@@ -141,7 +189,8 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 #        Random infection events
 RANDOM_EVENTS_PATH = os.path.join(DATA_DIR, "random_events.txt")
-_RANDOM_EVENTS_CACHE: Optional[list[str]] = None
+NEW_YEAR_RANDOM_EVENTS_PATH = os.path.join(DATA_DIR, "new_year_random_events.txt")
+_SEASONAL_TEXT_CACHE: dict[str, tuple[int, list]] = {}
 
 #        Post texts
 POST_PROMO_TEXTS_PATH = os.path.join(DATA_DIR, "posts.txt")
@@ -153,34 +202,41 @@ _RP_ACTIONS_CACHE_MTIME: float = -1.0
 
 #        Miss texts
 DUEL_MISALIGN_PATH = os.path.join(DATA_DIR, "misalign.txt")
-_DUEL_MISALIGN_CACHE: Optional[list[str]] = None
-_DUEL_MISALIGN_CACHE_MTIME: float = -1.0
+NEW_YEAR_DUEL_MISALIGN_PATH = os.path.join(DATA_DIR, "new_year_misalign.txt")
 
 #        emoji pack viewer cache
 EMOJI_PACK_PAGE_SIZE = 50
 _EMOJI_PACK_VIEW_CACHE: Dict[str, dict] = {}
 
-def load_random_events() -> list[str]:
-    global _RANDOM_EVENTS_CACHE
-    if _RANDOM_EVENTS_CACHE is not None:
-        return _RANDOM_EVENTS_CACHE
-    items: list[str] = []
-    try:
-        with open(RANDOM_EVENTS_PATH, "r", encoding="utf-8") as f:
-            for line in f:
-                s = (line or "").strip()
-                if not s or s.startswith("#"):
-                    continue
-                items.append(s)
-    except Exception:
-        pass
+def _load_seasonal_texts(normal_path, winter_path, parse_line=str) -> list:
+    paths = (winter_path, normal_path) if _new_year_premium_active() else (normal_path,)
+    for path in paths:
+        try:
+            mtime = os.stat(path).st_mtime_ns
+            cached = _SEASONAL_TEXT_CACHE.get(path)
+            if cached is not None and cached[0] == mtime:
+                items = cached[1]
+            else:
+                items = []
+                with open(path, "r", encoding="utf-8-sig") as f:
+                    for raw in f:
+                        line = raw.strip()
+                        if not line or line.startswith("#"):
+                            continue
+                        value = parse_line(line)
+                        if value:
+                            items.append(value)
+                _SEASONAL_TEXT_CACHE[path] = (mtime, items)
+            if items:
+                return items
+        except (OSError, UnicodeError):
+            continue
+    return []
 
-    if not items:
-        items = [
-            "При подготовке к спецоперации ячейка с патогеном разбилась. (придумать разные причины)",
-        ]
-    _RANDOM_EVENTS_CACHE = items
-    return items
+def load_random_events() -> list[str]:
+    return _load_seasonal_texts(RANDOM_EVENTS_PATH, NEW_YEAR_RANDOM_EVENTS_PATH) or [
+        "При подготовке к спецоперации ячейка с патогеном разбилась. (придумать разные причины)",
+    ]
 
 def pick_random_event_text() -> str:
     items = load_random_events()
@@ -211,38 +267,12 @@ def _parse_gendered_text_line(raw_line: str):
         "male": "",
     }
 
-def load_duel_misalign_texts() -> list[str]:
-    global _DUEL_MISALIGN_CACHE, _DUEL_MISALIGN_CACHE_MTIME
-
-    try:
-        mtime = float(os.path.getmtime(DUEL_MISALIGN_PATH))
-    except Exception:
-        mtime = -1.0
-
-    if _DUEL_MISALIGN_CACHE is not None and mtime == _DUEL_MISALIGN_CACHE_MTIME:
-        return _DUEL_MISALIGN_CACHE
-
-    items: list[str] = []
-    try:
-        with open(DUEL_MISALIGN_PATH, "r", encoding="utf-8") as f:
-            for line in f:
-                s = (line or "").strip()
-                if not s or s.startswith("#"):
-                    continue
-                row = _parse_gendered_text_line(line)
-                if row:
-                    items.append(row)
-    except Exception:
-        pass
-
-    if not items:
-        items = [
-            {"common": "внезапным манёвром сбил концентрацию соперника", "neutral": "внезапным манёвром сбило концентрацию соперника"}
-        ]
-
-    _DUEL_MISALIGN_CACHE = items
-    _DUEL_MISALIGN_CACHE_MTIME = mtime
-    return items
+def load_duel_misalign_texts() -> list[dict]:
+    return _load_seasonal_texts(
+        DUEL_MISALIGN_PATH, NEW_YEAR_DUEL_MISALIGN_PATH, _parse_gendered_text_line
+    ) or [
+        {"common": "внезапным манёвром сбил концентрацию соперника", "neutral": "внезапным манёвром сбило концентрацию соперника"}
+    ]
 
 def pick_duel_misalign_text(actor_id: int = 0) -> str:
     items = load_duel_misalign_texts()
@@ -749,8 +779,9 @@ def render_personal_rp_list_text(user_id: int) -> str:
     ) or []
 
     actor_gender = get_user_gender(int(user_id)) if rows else ""
-    lines = ["📋 Ваш список личных рп команд:", ""]
-    lines.append("№ | emoji | название → кол-во использований")
+    show_counts = _bw_feature_available("rp_stats")
+    lines = [premium_emoji_html("📋") + " Ваш список личных рп команд:", ""]
+    lines.append("№ | emoji | название" + (" → кол-во использований" if show_counts else ""))
 
     if not rows:
         lines.append("<blockquote expandable>Список пока пуст.</blockquote>\n")
@@ -758,9 +789,10 @@ def render_personal_rp_list_text(user_id: int) -> str:
         lines.append("<blockquote expandable>")
         for idx, r in enumerate(rows, 1):
             emo = rp_premium_emoji_html((r["emoji"] or "").strip(), (r["premium_id"] or "").strip(), keep_rest=True)
-            lines.append(
-                f"{idx}.{emo}| <code>{h((r['trigger'] or '').strip())}</code> → {int(r['uses_count'] or 0)}"
-            )
+            line = f"{idx}.{emo}| <code>{h((r['trigger'] or '').strip())}</code>"
+            if show_counts:
+                line += f" → {int(r['uses_count'] or 0)}"
+            lines.append(line)
 
             mode = str(r["target_mode"] or "").strip()
             action = _split_personal_mrp_action_text_variants(r["action_text"] or "", mode)
@@ -1624,6 +1656,15 @@ def _wrap_callback_with_chat_name_context(fn):
         if group_inline:
             cq.data = data[:-1]
         try:
+            chat=getattr(getattr(cq,"message",None),"chat",None)
+            instance=getattr(cq,"chat_instance",None)
+            if instance and getattr(chat,"type",None) in ("group","supergroup"):
+                try:
+                    with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+                        if event is not None:
+                            event.remember_chat_instance(int(chat.id),instance)
+                except Exception as exc:
+                    send_error_report("event.new_year.chat_instance",exc)
             return fn(cq, *args, **kwargs)
         finally:
             cq.data = data
@@ -2322,11 +2363,13 @@ def h(text: str) -> str:
 
 # ОБЩИЕ НАСТРОЙКИ БОТА
 _BOT_SETTINGS_LOCK = threading.RLock()
-_BOT_SETTINGS_DEFAULTS = {"premium_emoji": "auto", "zalgo": "1", "char_count": "python"}
+_BOT_SETTINGS_DEFAULTS = {"premium_emoji": "auto", "zalgo": "1", "char_count": "python",
+                          "gift_collectibles_enabled": "0"}
 _BOT_SETTING_VALUES = {
     "premium_emoji": ("on", "off", "auto"),
     "zalgo": ("0", "1"),
     "char_count": ("python", "utf16"),
+    "gift_collectibles_enabled": ("0", "1"),
 }
 _BOT_SETTINGS = dict(_BOT_SETTINGS_DEFAULTS)
 
@@ -2503,6 +2546,7 @@ def refresh_owner_premium(tg_user=None):
         return
 
 PREMIUM_EMOJI_IDS: Dict[str, str] = {
+    # ==== основная игра ====
     "🔬": "5379679518740978720",
     "💰": "5215420556089776398",
     "☣️": "5332773077094797849",
@@ -2524,10 +2568,18 @@ PREMIUM_EMOJI_IDS: Dict[str, str] = {
     "🧫": "5280706833537865059",
     "📟": "5195361551283942795",
     "🛰️": "5258450231405595367",
+    "⛑️": "5454371323595744068", 
+    "🕵️‍♂️": "",
+    "👮": "",
+    "🥷": "5195316351048121745",
+    "🤧": "5370880659759831851",
+    "🤒": "5373262021556967911",
+    "🏥": "5264827875588077689",
+    "🏣": "5264716824913671598",
+    # ==== техническая часть ====
     "🤖": "5355051922862653659",
     "🧮": "5190741648237161191",
     "⏱️": "5258258882022612173",
-    "⛑️": "5454371323595744068",
     "🏷️": "5255806717689631058",
     "🔖": "5449438115569607754",
     "✉️": "5447607759421863856",
@@ -2551,17 +2603,12 @@ PREMIUM_EMOJI_IDS: Dict[str, str] = {
     "⏳": "5199457120428249992",
     "⏰": "5258258882022612173",
     "🔁": "5258419835922030550",
-    "🤧": "5370880659759831851",
-    "🤒": "5373262021556967911",
-    "🕵️‍♂️": "",
+    "🔄️": "5283112212792121487",
+    "♻️": "5235927882466876283",
     "👨‍🔬": "5224446275243517309",
-    "👮": "",
-    "🥷": "5195316351048121745",
     "👨‍⚕️": "",
     "🧑‍✈️": "",
     "🧑‍💼": "",
-    "🏥": "5264827875588077689",
-    "🏣": "5264716824913671598",
     "🏢": "5264733042710181045",
     "💎": "5343636681473935403",
     "🪬": "5276489300207217985",
@@ -2579,6 +2626,194 @@ PREMIUM_EMOJI_IDS: Dict[str, str] = {
     "🗣️": "5985780596268339498",
     "✏️": "5875450995332353523",
     "🔡": "5764779661028495989",
+    "🎛️": "5235588635885054955",
+    "🟢": "",
+    "⚪": "",
+    "🟡": "",
+    "🔴": "",
+    "🗂️": "5298853345241358103",
+    "📁": "",
+    "🗃️": "",
+    "🧱": "",
+    "📦": "",
+    "⌨️": "",
+    "⚰️": "",
+    "🆕": "",
+    # статистика
+    "☀️": "",
+    "🌟": "",
+    "⭐": "",
+    "🔥": "",
+    "💥": "",
+    "✨": "",
+    # зимняя статистика
+    "🌨️": "",
+    "☁️": "",
+    "☃️": "",
+    "⛄": "",
+    "🧊": "",
+    "❄️": "",
+    # МРП
+    "🅰️": "",
+    "🅱️": "",
+    "🆎": "",
+    # ==== событие ====
+    # новогодний переполох
+    "🏬": "5197708768091061888",
+    "🎊": "5222108309795908493",
+    "🧝": "5206472571549140887",
+    "🏭": "5264746606216904351",
+    "⛺": "5264895611517300926",
+    "📡": "5244798497466626192",
+    "☘️": "5442872991769707734",
+    "🧩": "5456145097844340698",
+    "🌱": "5456342073634469772",
+    "💳": "",
+    "⏫": "5453900977432188793",
+    "🎉": "5195100606250889609",
+    "🎄": "5463156670609768068",
+    "🎅": "5152466725056283480",
+    "🎇": "5449816553727998023",
+    "🧌": "5199768849154586589",
+    "🎲": "5960608239623082921",
+    "⬜": "5307579812548751381",
+    "🟩": "5307515839010874410",
+    "🟦": "5307581285722531499",
+    "🟪": "5307734633234868247",
+    "🟧": "5307970929450593212",
+    "🟨": "5305502624630491107",
+    #                   подарки
+    "🍬": "5255858639549251782",
+    "🍪": "5206464995226828576",
+    "🥛": "",
+    "🍫": "",
+    "🍊": "",
+    "💂": "",
+    "🎎": "5305597178335505552",
+    "🧸": "5397915559037785261",
+    "🪆": "5305413650087982906",
+    "🧰": "",
+    "🏠": "",
+    "🏰": "",
+    "🛩️": "",
+    "🛻": "",
+    "⛵": "",
+    "🪨": "5773638078321135255",
+    "🍪🥛": "5255748374853863125",
+    "💂🏰": "4934161319881343616",
+    "🎎🏰": "5305609672395370497",
+    "🪆🤖": "5305248457055842067",
+    "🎎🏠": "5305554795598232186",
+}
+
+# ===== ===== Новогодние аналоги ===== =====
+NEW_YEAR_PREMIUM_EMOJI_IDS: Dict[str, str] = {
+    "🔬": "5197362258719564143",
+    "💰": "5255850496291259327",
+    "☣️": "5197232035311148598",
+    "🧬": "5197302992465844937",
+    "💊": "5197255962573955554",
+    "🥽": "5208744089557678654",
+    "💢": "5199503707938505333",
+    "🩻": "5197201682777266057",
+    "🌡️": "",    
+    "🚨": "5440833702642857683",
+    "🎯": "",
+    "🦠": "", 
+    "☠️": "",
+    "🧿": "",
+    "🛡️": "",
+    "⚗️": "5206209745320428055",
+    "💉": "5195425164044559335",
+    "🧪": "5199707727475007907",
+    "🧫": "",
+    "📟": "",
+    "🛰️": "",
+    "⛑️": "", 
+    "🕵️‍♂️": "",
+    "👮": "",
+    "🥷": "",
+    "🤖": "",
+    "🧮": "",
+    "⏱️": "",
+    "🏷️": "",
+    "🔖": "",
+    "✉️": "",
+    "📑": "5208772148579024531",
+    "📋": "",
+    "🧾": "",
+    "📝": "5197209727251004682",
+    "📊": "5456342073634469772",
+    "📈": "",
+    "📉": "",
+    "✅": "",
+    "❎": "",
+    "⭕": "",
+    "❌": "",
+    "❗": "",
+    "⚠️": "",
+    "🔒": "",
+    "🔓": "",
+    "🔊": "",
+    "🔇": "",
+    "⏳": "5199503707938505333",
+    "⏰": "",
+    "🔁": "",
+    "🔄️": "",
+    "🤧": "",
+    "🤒": "",
+    "👨‍🔬": "",
+    "👨‍⚕️": "",
+    "🧑‍✈️": "",
+    "🧑‍💼": "",
+    "🏥": "",
+    "🏣": "",
+    "🏢": "5206209745320428055",
+    "💎": "",
+    "🪬": "",
+    "🎁": "",
+    "🔹": "5438374885405507741",
+    "🔸": "",
+    "💬": "",
+    "👋": "5204046675236109418",
+    "⚙️": "5438629456707075929",
+    "🔔": "5440833702642857683",
+    "➕": "5219672809936006424",
+    "🚧": "",
+    "🔗": "",
+    "📌": "",
+    "🗣️": "",
+    "✏️": "",
+    "🔡": "",
+    "🎛️": "",
+    "🟢": "",
+    "⚪": "",
+    "🟡": "",
+    "🔴": "",
+    "🗂️": "",
+    "📁": "",
+    "🗃️": "",
+    "🧱": "",
+    "📦": "",
+    "⌨️": "",
+    "⚰️": "",
+    "🆕": "",
+    # статистика
+    "☀️": "",
+    "🌟": "",
+    "⭐": "",
+    "🔥": "",
+    "💥": "",
+    "✨": "",
+    # МРП
+    "🅰️": "",
+    "🅱️": "",
+    "🆎": "",
+}
+
+PREMIUM_COMPOSITE_EMOJI_FALLBACKS = {
+    "🍪🥛": "🍪", "💂🏰": "💂", "🎎🏰": "🎎",
+    "🪆🤖": "🪆", "🎎🏠": "🎎",
 }
 _RAW_INLINE_KEYBOARD_BUTTON = InlineKeyboardButton
 PREMIUM_BUTTON_EMPTY_TEXT = "\u3164"  # невидимый, но не пустой текст для Telegram-кнопок
@@ -2586,22 +2821,22 @@ PREMIUM_BUTTON_EMPTY_TEXT = "\u3164"  # невидимый, но не пусто
 def _strip_emoji_variation_selectors(s: str) -> str:
     return str(s or "").replace("\ufe0f", "").replace("\ufe0e", "")
 
-def _premium_emoji_id(ch: str) -> str:
+def _premium_emoji_lookup(ids, ch: str) -> str:
     raw = str(ch or "")
     if not raw:
         return ""
 
-    direct = str(PREMIUM_EMOJI_IDS.get(raw, "") or "").strip()
+    direct = str(ids.get(raw, "") or "").strip()
     if direct:
         return direct
 
     norm = _strip_emoji_variation_selectors(raw)
     if norm != raw:
-        direct = str(PREMIUM_EMOJI_IDS.get(norm, "") or "").strip()
+        direct = str(ids.get(norm, "") or "").strip()
         if direct:
             return direct
 
-    for k, v in PREMIUM_EMOJI_IDS.items():
+    for k, v in ids.items():
         if _strip_emoji_variation_selectors(str(k)) == norm:
             vv = str(v or "").strip()
             if vv:
@@ -2609,14 +2844,32 @@ def _premium_emoji_id(ch: str) -> str:
 
     return ""
 
+def _new_year_premium_active():
+    # На раннем старте модуль может ещё не быть загружен. При ошибке темы
+    # используем стандартные ID, не запускаем отчёт об ошибке из премиумизации.
+    try:
+        current = _bw_current_module(_BW_NEW_YEAR_MODULE)
+        return bool(current and current[1].appearance_active())
+    except Exception:
+        return False
+
+
+def _premium_emoji_id(ch: str, *, seasonal=None) -> str:
+    if seasonal is not False:
+        themed = _premium_emoji_lookup(NEW_YEAR_PREMIUM_EMOJI_IDS, ch)
+        if themed and (seasonal if seasonal is not None else _new_year_premium_active()):
+            return themed
+    return _premium_emoji_lookup(PREMIUM_EMOJI_IDS, ch)
+
+
 def _premium_emoji_keys() -> list[str]:
     keys = []
     seen = set()
 
-    for k, v in PREMIUM_EMOJI_IDS.items():
+    for k in dict.fromkeys((*PREMIUM_EMOJI_IDS, *NEW_YEAR_PREMIUM_EMOJI_IDS)):
         kk = str(k or "")
-        vv = str(v or "").strip()
-        if not kk or not vv:
+        if not kk or not (str(PREMIUM_EMOJI_IDS.get(k, "") or "").strip()
+                          or str(NEW_YEAR_PREMIUM_EMOJI_IDS.get(k, "") or "").strip()):
             continue
 
         for candidate in (kk, _strip_emoji_variation_selectors(kk)):
@@ -2629,14 +2882,16 @@ def _premium_emoji_keys() -> list[str]:
 
 _PREMIUM_EMOJI_KEYS = _premium_emoji_keys()
 
-def _find_premium_emoji_at(text: str, pos: int = 0) -> tuple[str, str]:
+def _find_premium_emoji_at(text: str, pos: int = 0, *, seasonal=None) -> tuple[str, str]:
     s = str(text or "")
     if pos < 0 or pos >= len(s):
         return "", ""
 
     for emo in _PREMIUM_EMOJI_KEYS:
         if s.startswith(emo, pos):
-            return emo, _premium_emoji_id(emo)
+            eid = _premium_emoji_id(emo, seasonal=seasonal)
+            if eid:
+                return emo, eid
     return "", ""
 
 def premiumize_html_text(text: str) -> str:
@@ -2647,13 +2902,22 @@ def premiumize_html_text(text: str) -> str:
     if "<tg-emoji" in str(text).lower():
         return text
 
+    seasonal = (any(str(v or "").strip() for v in NEW_YEAR_PREMIUM_EMOJI_IDS.values())
+                and _new_year_premium_active())
     s = str(text)
     out = []
     i = 0
     n = len(s)
 
     while i < n:
-        emo, eid = _find_premium_emoji_at(s, i)
+        pair = next((p for p in PREMIUM_COMPOSITE_EMOJI_FALLBACKS if s.startswith(p,i)), "")
+        if pair:
+            eid = _premium_emoji_id(pair, seasonal=seasonal)
+            fallback = PREMIUM_COMPOSITE_EMOJI_FALLBACKS[pair]
+            out.append(f'<tg-emoji emoji-id="{h(eid)}">{h(fallback)}</tg-emoji>' if eid else pair)
+            i += len(pair)
+            continue
+        emo, eid = _find_premium_emoji_at(s, i, seasonal=seasonal)
         if emo and eid:
             out.append(f'<tg-emoji emoji-id="{h(eid)}">{h(emo)}</tg-emoji>')
             i += len(emo)
@@ -3132,11 +3396,15 @@ def _stats_record_message(message):
     chat = getattr(message, "chat", None)
     if getattr(chat, "type", "") not in ("private", "group", "supergroup"):
         return
+
+    if _chat_archived_absent(chat.id):return
     author = getattr(message, "from_user", None)
     from_chat = getattr(message, "sender_chat", None) or getattr(message, "is_automatic_forward", False)
+
     if (not author and not from_chat) or not message.message_id or not message.date:
         return
     author_id = None if from_chat else int(author.id)
+
     db_exec("""
         INSERT INTO message_stats (chat_id, message_id, user_id, sent_ts)
         VALUES (?, ?, ?, ?)
@@ -3144,6 +3412,7 @@ def _stats_record_message(message):
             user_id=excluded.user_id, sent_ts=excluded.sent_ts
         WHERE message_stats.user_id IS NULL
     """, (int(chat.id), int(message.message_id), author_id, int(message.date)), commit=True)
+
     if author_id and int(chat.id) < 0:
         _recovery_seen_here(int(chat.id), author_id)
 
@@ -3197,6 +3466,7 @@ def _stats_track_send(send):
 _stats_original_delete = bot.delete_message
 
 def _stats_mark_message_deleted(chat_id: int, message_id: int):
+    if _chat_archived_absent(chat_id):return
     try:
         db_exec("""
             INSERT INTO message_stats (chat_id, message_id, deleted)
@@ -3842,6 +4112,31 @@ conn.execute("PRAGMA synchronous=NORMAL;")
 conn.execute("PRAGMA busy_timeout=8000;")
 conn.execute("PRAGMA wal_autocheckpoint=256;")   # ~1MB при page_size=4096
 
+''' 
+Соединение с БД события живёт вместе с ботом: SQLite сохраняет WAL и SHM.
+Рабочие транзакции модуля по-прежнему используют его штатные соединения. 
+'''
+_NEW_YEAR_WAL_CONN = None
+
+def _db_keep_event_wal_open():
+    global _NEW_YEAR_WAL_CONN
+    with DB_LOCK:
+        if _NEW_YEAR_WAL_CONN is not None:
+            return
+        if not os.path.isfile(NEW_YEAR_DB_PATH):
+            return
+        db = sqlite3.connect(NEW_YEAR_DB_PATH, timeout=8, check_same_thread=False)
+        try:
+            if db.execute("PRAGMA journal_mode=WAL;").fetchone()[0].lower() != "wal":
+                raise RuntimeError("Не удалось включить WAL для БД события.")
+            db.execute("PRAGMA busy_timeout=8000;")
+            db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()
+        except Exception:
+            db.close()
+            raise
+        _NEW_YEAR_WAL_CONN = db
+        atexit.register(db.close)
+
 _DB_COMMITS_SINCE_CKPT = 0
 
 def db_one(sql: str, params=()):
@@ -3912,18 +4207,22 @@ def _checkpoint_daemon():
         tick += 1
 
         with DB_LOCK:
-            try:
-                conn.execute("PRAGMA wal_checkpoint(PASSIVE);")
-            except Exception:
-                pass
+            for db in (conn, _NEW_YEAR_WAL_CONN):
+                if db is not None:
+                    try:
+                        db.execute("PRAGMA wal_checkpoint(PASSIVE);")
+                    except Exception:
+                        pass
 
             DB_CKPT_NEXT_PASSIVE_TS = int(now_ts() + DB_CKPT_PASSIVE_EVERY_SEC)
 
             if tick % 10 == 0:
-                try:
-                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
-                except Exception:
-                    pass
+                for db in (conn, _NEW_YEAR_WAL_CONN):
+                    if db is not None:
+                        try:
+                            db.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+                        except Exception:
+                            pass
                 DB_CKPT_NEXT_TRUNCATE_TS = int(now_ts() + DB_CKPT_TRUNCATE_EVERY_SEC)
 
 threading.Thread(target=_checkpoint_daemon, daemon=True).start()
@@ -4193,7 +4492,15 @@ def _housekeeping_daemon():
                 _rv_tick()
             except Exception as exc:
                 send_error_report("recovery.tick",exc)
+            try:
+                with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+                    if event is not None:
+                        event.tick()
+                        _bw_new_year_notices(event)
+            except Exception as exc:
+                send_error_report("event.new_year.tick", exc)
             purge_deleted_db(now)
+            _purge_deleted_chats(now)
             _run_due_timers(now)
             _run_due_statposts(now)
             run_chat_autodelete_once()
@@ -4247,6 +4554,16 @@ def init_db():
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
     )
+    """, commit=True)
+
+    # Текущий обход и отложенные проверки аккаунтов.
+    db_exec("""
+    CREATE TABLE IF NOT EXISTS account_audit_queue (
+        user_id INTEGER NOT NULL,
+        retry_at INTEGER NOT NULL DEFAULT 0,
+        in_pass INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (retry_at, user_id)
+    ) WITHOUT ROWID
     """, commit=True)
 
     # таблицы пользователей
@@ -4986,6 +5303,8 @@ def init_db():
         "ALTER TABLE user_name_restrictions ADD COLUMN corp_by INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE user_name_restrictions ADD COLUMN corp_at INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE user_name_restrictions ADD COLUMN corp_reason TEXT NOT NULL DEFAULT ''",
+        *(f"ALTER TABLE user_name_restrictions ADD COLUMN {kind}_{field} {typ}"
+          for kind in ("gend", "ws") for field,typ in (("locked","INTEGER NOT NULL DEFAULT 0"),("by","INTEGER NOT NULL DEFAULT 0"),("at","INTEGER NOT NULL DEFAULT 0"),("reason","TEXT NOT NULL DEFAULT ''"))),
     ):
         try:
             db_exec(sql, commit=True)
@@ -6787,7 +7106,8 @@ def _keep_last_name(uid, username, first_name, last_name):
     return bool(old and (old["first_name"] or old["last_name"] or old["username"]))
 
 # Проверка аккаунтов.
-_ACCOUNT_AUDIT_INTERVAL = 24 * 3600
+_ACCOUNT_AUDIT_DEFAULT = {"days": 1}
+_ACCOUNT_AUDIT_WAKE = threading.Event()
 _ACCOUNT_AUDIT_KEY = "account_audit_v1"
 _ACCOUNT_PAUSE_KEY = "account_audit_pause"
 _profile_check_after = {}
@@ -6915,60 +7235,201 @@ def _promote_deleted_creator():
         f"Новым разработчиком назначен {_role_user_tag(new)}."
     )
 
-def _account_audit_step() -> int:
-    """Один ID за шаг, прогресс и время следующего прохода переживают перезапуск."""
-    now = int(now_ts())
-    saved = db_one("SELECT value FROM bot_runtime_settings WHERE key=?", (_ACCOUNT_AUDIT_KEY,))
-    state = json.loads(saved["value"]) if saved else {}
-    delay = max(state.get("due", 0) - now, _account_pause_seconds())
-    if delay > 0:
-        return min(60, delay)
+# === Проверка списка пользователей ===
+def _account_audit_state():
+    row = db_one("SELECT value FROM bot_runtime_settings WHERE key=?", (_ACCOUNT_AUDIT_KEY,))
+    state = json.loads(row["value"]) if row else {}
+    state.setdefault("period", _ACCOUNT_AUDIT_DEFAULT)
+    return state
+
+def _account_audit_save(state):
+    db_exec("INSERT OR REPLACE INTO bot_runtime_settings(key,value) VALUES(?,?)",
+            (_ACCOUNT_AUDIT_KEY, json.dumps(state)))
+
+def _account_period_text(spec):
+    return "1 год" if spec.get("months") == 12 else _timer_spec_to_text(spec)
+
+def _account_next_run(stamp, spec, *, validate=False):
+    start = datetime.fromtimestamp(stamp, timezone.utc)
+    end = _timer_apply_period(start, spec)
+    limit = _timer_add_months(start, 12)
+    if validate and not start + timedelta(days=1) <= end <= limit:
+        return 0
+    return int(min(end, limit).timestamp())
+
+def _account_reload_spec(raw):
+    raw = (raw or "").strip().casefold()
+    if raw == "now":
+        return "now"
+    if re.fullmatch(r"(?:1\s*)?год", raw):
+        return {"months": 12}
+    if not raw or len(raw) > 128:
+        return None
+    spec, _ = _timer_parse_period_spec(raw)
+    if not spec or not _account_next_run(now_ts(), spec, validate=True):
+        return None
+    return {key: value for key, value in spec.items() if value}
+
+def _account_reload_request(spec, *, reset=False):
+    with DB_LOCK, conn:
+        state = _account_audit_state()
+        now = int(now_ts())
+        if spec == "now":
+            if "started" in state or state.get("manual"):
+                return "🗂️ Проверка состояния аккаунтов уже выполняется."
+            state.update(due=now, manual=True, next_full=_account_next_run(now, state["period"]))
+            reply = "🗂️ Проверка состояния аккаунтов запущена."
+        else:
+            if reset and state["period"] == spec:
+                return "Автопроверка уже выполняется раз в сутки."
+            state["period"] = spec
+            if "started" in state or state.get("manual"):
+                state["next_full"] = _account_next_run(now, spec)
+            else:
+                state["due"] = _account_next_run(now, spec)
+            reply = ("Автопроверка сброшена. Период — 1 день." if reset else
+                     f"✅ Период автопроверки аккаунтов — {_account_period_text(spec)}.")
+        _account_audit_save(state)
+    _ACCOUNT_AUDIT_WAKE.set()
+    return reply
+
+def _account_audit_begin(state, now):
     if "started" not in state:
         db_exec("INSERT OR IGNORE INTO users(user_id) SELECT user_id FROM bot_creator "
-                "WHERE slot_id=1 AND user_id>0", commit=True)
-        state = {"started": now, "last": 0, "checked": 0, "deleted": 0, "unknown": 0,
-                 "end": db_one("SELECT COALESCE(MAX(user_id),0) FROM users")[0]}
-
-    row = db_one(
-        "SELECT user_id FROM users u WHERE u.user_id>? AND u.user_id<=? AND u.tg_deleted_at=0 "
+                "WHERE slot_id=1 AND user_id>0")
+        state.update(started=now, checked=0, deleted=0, unknown=0)
+    state.pop("manual", None)
+    state.setdefault("next_full", _account_next_run(state["started"], state["period"]))
+    state["pending"] = 0
+    # Ручной запуск не отменяет отдельные повторы от завершённого прохода.
+    db_exec("DELETE FROM account_audit_queue WHERE retry_at=0")
+    db_exec("UPDATE account_audit_queue SET in_pass=0 WHERE in_pass=1")
+    count = db_exec(
+        "INSERT INTO account_audit_queue(user_id) SELECT user_id FROM users u "
+        "WHERE u.user_id>? AND u.user_id<=? AND u.tg_deleted_at=0 "
         "AND COALESCE(u.is_bot,0)=0 AND COALESCE(u.is_placeholder,0)=0 "
-        "AND NOT EXISTS(SELECT 1 FROM recovery_links WHERE old_id=u.user_id) "
-        "ORDER BY u.user_id LIMIT 1", (state["last"], state["end"])
+        "AND NOT EXISTS(SELECT 1 FROM recovery_links WHERE old_id=u.user_id)",
+        (state.pop("last", 0), state.pop("end", 9223372036854775807))
     )
-    if row:
-        uid = row["user_id"]
-        result = _check_telegram_account(uid)
-        if result in ("wait", "busy"):
-            return max(1, min(60, _account_pause_seconds()))
-        if result == "network" and not state.get("retry"):
-            state.update(retry=True, due=int(now_ts()) + 30)
+    state["total"] = state["checked"] + count
+    _account_audit_save(state)
+
+def _account_audit_report(state, finished):
+    elapsed = max(0, finished - state["started"])
+    hours, rest = divmod(elapsed, 3600)
+    minutes = rest // 60
+    duration = (f"{hours} ч {minutes} мин" if hours else
+                f"{minutes} мин" if minutes else f"{rest} сек")
+    unconfirmed = state["checked"] - state["deleted"] - state["unknown"] - state["pending"]
+    return (
+        "🗂️ Проверка состояния аккаунтов завершена\n\n"
+        f"Всего пользователей: {_fmt_num(state['total'])}\n"
+        f"Проверено: {_fmt_num(state['checked'])}\n\n"
+        f"⚰️ Подтверждено удаление: {_fmt_num(state['deleted'])}\n"
+        f"▫️ Удаление не подтверждено: {_fmt_num(unconfirmed)}\n"
+        f"❔ Состояние неизвестно: {_fmt_num(state['unknown'])}\n"
+        f"🔄 Ожидают повторной проверки: {_fmt_num(state['pending'])}\n\n"
+        f"Время выполнения: {duration}"
+    )
+
+def _account_audit_step() -> int:
+    """Один фоновый поток. Запросы к Telegram всегда вне блокировки базы."""
+    now = int(now_ts())
+    with DB_LOCK, conn:
+        state = _account_audit_state()
+        pause = _account_pause_seconds()
+        if pause:
+            return min(60, pause)
+        if ("started" not in state and state.get("due", 0) <= now) or (
+                "started" in state and "total" not in state):
+            _account_audit_begin(state, now)
+
+        later = db_one("SELECT user_id,retry_at,in_pass FROM account_audit_queue "
+                       "WHERE retry_at>0 ORDER BY retry_at LIMIT 1")
+        extra = bool(later and later["retry_at"] <= now)
+        if extra:
+            row = later
         else:
-            state.pop("retry", None)
-            state["last"] = uid
-            state["checked"] += 1
-            if result == "deleted":
-                state["deleted"] += 1
-            elif result != "ok":
-                state["unknown"] += 1
-            state["due"] = int(now_ts()) + (30 if result == "network" else 1)
-    else:
+            delay = state.get("due", 0) - now
+            if later:
+                delay = min(delay, later["retry_at"] - now)
+            if delay > 0:
+                return min(60, delay)
+            row = db_one("SELECT user_id FROM account_audit_queue "
+                         "WHERE retry_at=0 ORDER BY user_id LIMIT 1")
+        if row:
+            uid = row["user_id"]
+            current = db_one(
+                "SELECT tg_deleted_at FROM users WHERE user_id=? AND COALESCE(is_bot,0)=0 "
+                "AND COALESCE(is_placeholder,0)=0 AND NOT EXISTS("
+                "SELECT 1 FROM recovery_links WHERE old_id=users.user_id)", (uid,)
+            )
+
+    if not row:
         _promote_deleted_creator()
+        with DB_LOCK, conn:
+            state = _account_audit_state()
+            finished = int(now_ts())
+            report = _account_audit_report(state, finished)
+            _account_audit_save({"period": state["period"], "due": max(state["next_full"], finished + 60)})
         print(f"[Аккаунты] Проверено: {state['checked']}. Удаление подтверждено: {state['deleted']}. "
               f"Не удалось определить: {state['unknown']}.")
-        state = {"due": max(state["started"] + _ACCOUNT_AUDIT_INTERVAL, int(now_ts()) + 60)}
+        _send_message_to_service_recipients(report)
+        return 1
 
-    db_exec("INSERT OR REPLACE INTO bot_runtime_settings(key,value) VALUES(?,?)",
-            (_ACCOUNT_AUDIT_KEY, json.dumps(state)), commit=True)
-    return max(1, min(60, state["due"] - int(now_ts())))
+    if not current:
+        result = "skip"
+    elif current["tg_deleted_at"]:
+        result = "deleted"
+    else:
+        result = _check_telegram_account(uid)
+    if result in ("wait", "busy"):
+        return max(1, min(60, _account_pause_seconds()))
+
+    with DB_LOCK, conn:
+
+        state = _account_audit_state()
+        now = int(now_ts())
+        if not extra and result == "network" and not state.get("retry"):
+            state.update(retry=True, due=now + 30)
+            _account_audit_save(state)
+            return max(1, min(30, later["retry_at"] - now)) if later else 30
+
+        if not extra and result == "network":
+            db_exec("UPDATE account_audit_queue SET retry_at=? WHERE retry_at=0 AND user_id=?",
+                    (now + 600, uid))
+            state["pending"] += 1
+        else:
+            db_exec("DELETE FROM account_audit_queue WHERE retry_at=? AND user_id=?",
+                    (row["retry_at"] if extra else 0, uid))
+
+        if "started" in state and (not extra or row["in_pass"]):
+            if extra:
+                state["pending"] -= 1
+            else:
+                state.pop("retry", None)
+                state["due"] = now + 1
+                if result != "skip":
+                    state["checked"] += 1
+            if result == "deleted":
+                state["deleted"] += 1
+            elif result == "unknown" or (extra and result in ("network", "skip")):
+                state["unknown"] += 1
+            _account_audit_save(state)
+
+    if extra and result == "deleted" and "started" not in state and is_creator(uid):
+        _promote_deleted_creator()
+    return 1
 
 def _account_audit_daemon():
     while True:
+        _ACCOUNT_AUDIT_WAKE.clear()
         try:
             delay = _account_audit_step()
         except Exception as exc:
             send_error_report("account.audit", exc)
             delay = 60
-        time.sleep(delay)
+        _ACCOUNT_AUDIT_WAKE.wait(delay)
 
 def ensure_creator_is_support():
     """
@@ -8499,35 +8960,8 @@ def render_corp_requests_text(corp_row, viewer_id: int) -> tuple[str, InlineKeyb
     kb = kb_corp_members(corp_id, int(viewer_id))
     return "\n".join(lines), kb
 
-def _top_limit_from_args(args: str) -> int:
-    s = (args or "").strip()
-    if not s:
-        return 30
-    tok = s.split()[0]
-    if not tok.isdigit():
-        return 30
-    n = int(tok)
-    if n < 1:
-        n = 1
-    if n > 100:
-        n = 100
-    return n
-
 def _topui_data(kind: str, chat_id: int, limit: int) -> str:
     return f"{TOPUI_TAG}:{kind}:{int(chat_id)}:{int(limit)}"
-
-def _topui_parse(data: str):
-    try:
-        p = (data or "").split(":")
-        if len(p) != 4 or p[0] != TOPUI_TAG:
-            return None
-        return {
-            "kind": (p[1] or "").strip().upper(),
-            "chat_id": int(p[2]),
-            "limit": int(p[3]),
-        }
-    except Exception:
-        return None
 
 def kb_top_switch(kind: str, chat_id: int, limit: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardMarkup(row_width=3)
@@ -8546,6 +8980,7 @@ def _top_user_rows(limit: int):
         "LEFT JOIN users u ON u.user_id=l.user_id "
         "WHERE COALESCE(l.lab_active,0)=1 "
         "AND COALESCE(u.is_bot,0)=0 AND COALESCE(u.tg_deleted_at,0)=0 "
+        "AND (COALESCE(l.bio_exp,0)<>0 OR COALESCE(l.infected_total,0)<>0) "
         "ORDER BY be DESC, sick DESC, l.user_id ASC "
         "LIMIT ?",
         (int(limit),)
@@ -8559,7 +8994,9 @@ def _top_user_rows_chat(chat_id: int, limit: int):
         "JOIN labs l ON l.user_id=cm.user_id "
         "LEFT JOIN users u ON u.user_id=l.user_id "
         "WHERE cm.chat_id=? AND COALESCE(l.lab_active,0)=1 "
-        "AND COALESCE(u.is_bot,0)=0 AND COALESCE(u.tg_deleted_at,0)=0 "        "ORDER BY be DESC, sick DESC, l.user_id ASC "
+        "AND COALESCE(u.is_bot,0)=0 AND COALESCE(u.tg_deleted_at,0)=0 "
+        "AND (COALESCE(l.bio_exp,0)<>0 OR COALESCE(l.infected_total,0)<>0) "
+        "ORDER BY be DESC, sick DESC, l.user_id ASC "
         "LIMIT ?",
         (int(chat_id), int(limit))
     ) or []
@@ -8575,7 +9012,7 @@ def _top_disease_rows(limit: int):
         "LEFT JOIN users u ON u.user_id=l.user_id "
         "WHERE COALESCE(l.lab_active,0)=1 "
         "AND COALESCE(u.is_bot,0)=0 AND COALESCE(u.tg_deleted_at,0)=0 "
-        "AND COALESCE(l.infected_total,0) > 0 "
+        "AND COALESCE(l.infected_total,0)>0 "
         "ORDER BY sick DESC, l.user_id ASC "
         "LIMIT ?",
         (int(limit),)
@@ -8594,7 +9031,7 @@ def _top_disease_rows_chat(chat_id: int, limit: int):
         "WHERE cm.chat_id=? "
         "AND COALESCE(l.lab_active,0)=1 "
         "AND COALESCE(u.is_bot,0)=0 AND COALESCE(u.tg_deleted_at,0)=0 "
-        "AND COALESCE(l.infected_total,0) > 0 "
+        "AND COALESCE(l.infected_total,0)>0 "
         "ORDER BY sick DESC, l.user_id ASC "
         "LIMIT ?",
         (int(chat_id), int(limit))
@@ -8613,6 +9050,7 @@ def _top_corp_rows(limit: int):
         "WHERE NOT EXISTS (SELECT 1 FROM users owner_user "
         "WHERE owner_user.user_id=c.owner_id AND (COALESCE(owner_user.is_bot,0)=1 OR owner_user.tg_deleted_at>0)) "
         "GROUP BY c.corp_id, c.name "
+        "HAVING be<>0 OR sick<>0 "
         "ORDER BY be DESC, sick DESC, c.corp_id ASC "
         "LIMIT ?",
         (int(limit),)
@@ -8634,6 +9072,7 @@ def _top_corp_rows_chat(chat_id: int, limit: int):
         "AND NOT EXISTS (SELECT 1 FROM users owner_user "
         "WHERE owner_user.user_id=c.owner_id AND (COALESCE(owner_user.is_bot,0)=1 OR owner_user.tg_deleted_at>0)) "
         "GROUP BY c.corp_id, c.name "
+        "HAVING be<>0 OR sick<>0 "
         "ORDER BY be DESC, sick DESC, c.corp_id ASC "
         "LIMIT ?",
         (int(chat_id), int(limit))
@@ -8699,36 +9138,6 @@ def render_top_corps(limit: int, chat_id: int = 0) -> tuple[str, InlineKeyboardM
     lines.append("</blockquote>")
     return "\n".join(lines), kb_top_switch("C", int(chat_id), int(limit))
 
-# ТОП ОБЩЕНИЯ
-def _stats_args(args):
-    words = args.casefold().replace("ё", "е").split()
-    limit = None
-    if words and re.fullmatch(r"[0-9]+", words[0]):
-        limit = int(words.pop(0))
-        if not limit:
-            return None
-    if not words:
-        return limit, 1, "hours24", "сутки"
-    label = " ".join(words)
-    if label in ("вся", "весь"):
-        return limit, 0, "all", "всё время"
-    half = _period_half_token(label)
-    if half is not None:
-        half_label, unit, amount = half
-        return limit, amount, unit, half_label
-    if len(words) != 1:
-        return None
-    unit = _timer_period_unit_key(label)
-    if not unit:
-        return None
-    if label in ("сутки", "суток"):
-        unit = "hours24"
-    forms = {"seconds": ("секунду", "секунды", "секунд"), "minutes": ("минуту", "минуты", "минут"),
-             "hours": ("час", "часа", "часов"), "days": ("день", "дня", "дней"),
-             "weeks": ("неделю", "недели", "недель"), "months": ("месяц", "месяца", "месяцев"),
-             "hours24": ("сутки", "суток", "суток")}
-    return limit, 1, unit, forms[unit][0]
-
 def _stats_start(end, uid, number, unit):
     if unit == "all":
         return 0
@@ -8751,15 +9160,24 @@ def _stats_start(end, uid, number, unit):
     except (OverflowError, OSError):
         return 0
 
-def _stats_rank_mark(total):
-    for threshold, icon in ((10**8, "💎"), (10**7, "☀️"), (10**6, "🌟"),
-                            (10**5, "⭐"), (10**4, "🔥"), (1000, "💥"), (100, "✨")):
+def _stats_rank_mark(total, *, seasonal=None):
+    if seasonal is None:
+        seasonal = _new_year_premium_active()
+    for threshold, icon, winter_icon in (
+        (10**8, "💎", "💎"),
+        (10**7, "☀️", "🌨️"),
+        (10**6, "🌟", "☁️"),
+        (10**5, "⭐", "☃️"),
+        (10**4, "🔥", "⛄"),
+        (1000, "💥", "🧊"),
+        (100, "✨", "❄️"),
+    ):
         if total >= threshold:
             count = 1 if threshold == 10**8 else 1 + (total - threshold) // (2 * threshold)
-            return icon * count + " "
+            return (winter_icon if seasonal else icon) * count + " "
     return ""
 
-def _stats_report(uid, chat_id, private, start, end, limit, page, heading):
+def _stats_report(uid, chat_id, private, start, end, limit, heading):
     if private:
         source = "recovery_messages m"
         scope = "m.user_id=?"
@@ -8784,11 +9202,8 @@ def _stats_report(uid, chat_id, private, start, end, limit, page, heading):
         (*params, start, end),
     ) or []
     
-    shown = min(len(rows), limit if limit is not None else 30)
-    pages = max(1, (shown + 29) // 30)
-    page = min(max(0, page), pages - 1)
-    first = page * 30
-    selected = list(enumerate(rows[first:min(first + 30, shown)], first + 1))
+    shown = min(30, limit if limit is not None else 30)
+    selected = list(enumerate(rows[:shown], 1))
     if not private and limit is None:
         for rank, row in enumerate(rows[30:], 31):
             if row["entry"] == uid:
@@ -8798,6 +9213,7 @@ def _stats_report(uid, chat_id, private, start, end, limit, page, heading):
     lines = [heading, "", "№ | Имя | Всего | Реальные"]
     if selected:
         lines.append("<blockquote expandable>")
+    seasonal = _new_year_premium_active() if selected else False
 
     for rank, row in selected:
         entry = row["entry"]
@@ -8809,7 +9225,7 @@ def _stats_report(uid, chat_id, private, start, end, limit, page, heading):
             if rank > 30:
                 lines.append(". . .")
 
-        mark = "🤖 " if row["author_is_bot"] else _stats_rank_mark(row["n"])
+        mark = "🤖 " if row["author_is_bot"] else _stats_rank_mark(row["n"], seasonal=seasonal)
         lines.append(f"{mark}{rank}. {name} | "
                      f"{_fmt_k(row['n'])} | {_fmt_k(row['real'])}")
         
@@ -8821,91 +9237,7 @@ def _stats_report(uid, chat_id, private, start, end, limit, page, heading):
     total = sum(row["n"] for row in rows)
     real = sum(row["real"] for row in rows)
     lines.extend(("", f"Общее число сообщений: {_fmt_k(total)} ({_fmt_k(real)})"))
-    kb = None
-    
-    if private and pages > 1:
-        kb = InlineKeyboardMarkup()
-        buttons = []
-        for target, caption in ((0, "«"), (page - 1, "‹"), (page + 1, "›"), (pages - 1, "»")):
-            if 0 <= target < pages and target != page and target not in [p for p, _ in buttons]:
-                buttons.append((target, caption))
-        kb.row(*(InlineKeyboardButton(caption, callback_data=f"MST:{start}:{end}:{shown}:{target}")
-                 for target, caption in buttons))
-    return "\n".join(lines), kb
-
-def handle_message_stats(message, parsed):
-    private = message.chat.type == "private"
-    spec = _stats_args(parsed.args)
-    if spec is None or (not private and spec[0] is not None and spec[0] > 30):
-        bot.reply_to(message, _command_hint_text('Укажите число мест и период. В группе доступно от 1 до 30 мест. Примеры:«Топ 3…'))
-        return
-    limit, number, unit, label = spec
-    uid = int(message.from_user.id)
-    end = int(getattr(message, "date", 0) or now_ts())
-    try:
-        start = _stats_start(end, uid, number, unit)
-    except (ZoneInfoNotFoundError, ValueError):
-        bot.reply_to(message, _command_hint_text('Не удалось прочитать часовой пояс', always_show=True))
-        return
-    heading = f"📊СТАТИСТИКА СООБЩЕНИЙ ЗА {h(label.upper())}"
-    text, kb = _stats_report(uid, message.chat.id, private, start, end, limit, 0, heading)
-    bot.reply_to(message, text, parse_mode="HTML", reply_markup=kb, disable_web_page_preview=True)
-
-@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("MST:"))
-def cb_message_stats(cq):
-    msg = getattr(cq, "message", None)
-    uid = int(cq.from_user.id)
-    match = re.fullmatch(r"MST:(\d+):(\d+):(\d+):(\d+)", cq.data or "")
-    if not match or not msg or msg.chat.type != "private" or msg.chat.id != uid or is_bot_banned(uid):
-        bot.answer_callback_query(cq.id)
-        return
-    start, end, limit, page = map(int, match.groups())
-    if not 0 <= start <= end <= 2**63-1:
-        bot.answer_callback_query(cq.id)
-        return
-    heading = h((msg.text or "📊СТАТИСТИКА СООБЩЕНИЙ").splitlines()[0])
-    text, kb = _stats_report(uid, uid, True, start, end, limit, page, heading)
-    bot.answer_callback_query(cq.id)
-    limited_edit_message_text(text=text, chat_id=uid, msg_id=msg.message_id,
-                              parse_mode="HTML", reply_markup=kb, disable_web_page_preview=True)
-
-def handle_top_commands(message, parsed: "Parsed"):
-    limit = _top_limit_from_args(parsed.args or "")
-
-    if parsed.cmd == "top_users":
-        text, rm = render_top_users(limit, 0)
-        bot.reply_to(message, text, parse_mode="HTML", disable_web_page_preview=True, reply_markup=rm)
-        return
-
-    if parsed.cmd == "top_diseases":
-        text, rm = render_top_diseases(limit, 0)
-        bot.reply_to(message, text, parse_mode="HTML", disable_web_page_preview=True, reply_markup=rm)
-        return
-
-    if parsed.cmd == "top_corps":
-        text, rm = render_top_corps(limit, 0)
-        bot.reply_to(message, text, parse_mode="HTML", disable_web_page_preview=True, reply_markup=rm)
-        return
-
-    if not _require_group_chat(message):
-        return
-
-    chat_id = int(message.chat.id)
-
-    if parsed.cmd == "top_users_chat":
-        text, rm = render_top_users(limit, chat_id)
-        bot.reply_to(message, text, parse_mode="HTML", disable_web_page_preview=True, reply_markup=rm)
-        return
-
-    if parsed.cmd == "top_diseases_chat":
-        text, rm = render_top_diseases(limit, chat_id)
-        bot.reply_to(message, text, parse_mode="HTML", disable_web_page_preview=True, reply_markup=rm)
-        return
-
-    if parsed.cmd == "top_corps_chat":
-        text, rm = render_top_corps(limit, chat_id)
-        bot.reply_to(message, text, parse_mode="HTML", disable_web_page_preview=True, reply_markup=rm)
-        return
+    return "\n".join(lines)
 
 def get_support_agents() -> List[sqlite3.Row]:
     return db_all("""
@@ -8992,7 +9324,8 @@ def _calc_inline_error_text(mode_label: str, hint_text: str) -> str:
     )
 
 def _calc_main_hint_text() -> str:
-    vars_txt = "\n".join([f"<code>{h(x)}</code>" for x in CALC_MAIN_PUBLIC_VARS])
+    variables = CALC_MAIN_PUBLIC_VARS + (["подарков"] if _bw_feature_available("calc_gift") else [])
+    vars_txt = "\n".join([f"<code>{h(x)}</code>" for x in variables])
     return (
         "📋 Доступные переменные для калькулятора:\n"
         "<blockquote expandable>"
@@ -9001,7 +9334,8 @@ def _calc_main_hint_text() -> str:
     )
 
 def _calc_upgrade_hint_text() -> str:
-    vars_txt = "\n".join([f"<code>{h(x)}</code>" for x in CALC_UPGRADE_PUBLIC_VARS])
+    variables = CALC_UPGRADE_PUBLIC_VARS + (list(CALC_ROOM_ALIASES) if _bw_feature_available("calc_room") else [])
+    vars_txt = "\n".join([f"<code>{h(x)}</code>" for x in variables])
     return (
         "📋 Доступные переменные для подсчёта улучшений:\n"
         "<blockquote expandable>"
@@ -9443,8 +9777,8 @@ COMMAND_HINT_TEXTS = {
         '📑 Эта команда доступна только агентам техподдержки.'
     ),
 
-    'Используйте формат: /delete [ссылка/uid/@username] или reply на пользователя/бота': (
-        '📑 Используйте формат: /delete [ссылка/uid/@username] или reply на пользователя/бота.'
+    'Используйте формат: /delete [ссылка/uid/@username/chat_id/channel_id] или reply на пользователя/бота': (
+        '📑 Используйте формат: /delete [ссылка/uid/@username/chat_id/channel_id] или reply на пользователя/бота.'
     ),
 
     'Нельзя удалить из базы данных самого себя': '📑 Нельзя удалить из базы данных самого себя.',
@@ -9643,7 +9977,7 @@ COMMAND_HINT_TEXTS = {
 
     'Пользователь … уже является старшим агентом': '📑 Пользователь {0} уже является старшим агентом.',
 
-    # Лаборатория, игра и корпорации
+    # Лаборатория, новогодний эвент, игра и корпорации
     'Баланс скрыт пользователем': '🔒 Баланс скрыт пользователем.',
 
     'Этот пользователь ещё не создал свою лабораторию': (
@@ -9651,6 +9985,14 @@ COMMAND_HINT_TEXTS = {
     ),
 
     'Досье лаборатории скрыто пользователем': '🔒 Досье лаборатории скрыто пользователем.',
+
+    'Этот пользователь ещё не создал свою Мастерскую': '🎄 Этот пользователь ещё не создал свою Мастерскую',
+
+    'Бот не может участвовать в празднике': '🎄 Как бы вам и мне не хотелось, но бот не может участвовать в игре. Бот не может участвовать в празднике(',
+
+    'Крампус обошёл бота стороной': '🧌 Бот был настолько плохим мальчиком, что даже Крампус решил его обойти стороной!', 
+
+    'Информация о Мастерской скрыта пользователем': '🔒 Информация о Мастерской скрыта пользователем',
 
     'Вы не можете нажимать чужие кнопки!': 'Вы не можете нажимать чужие кнопки!',
 
@@ -9769,7 +10111,7 @@ COMMAND_HINT_TEXTS = {
     ),
 
     'СИНТЕЗ НЕ ВЫПОЛНЕН! Ограничение раз в 4 часа. Следующая добыча через …': (
-        '❌ СИНТЕЗ НЕ ВЫПОЛНЕН! Ограничение раз в 4 часа. Следующая добыча через {0}'
+        '❌ <b>СИНТЕЗ НЕ ВЫПОЛНЕН!</b> Ограничение раз в 4 часа. Следующая добыча через {0}'
     ),
 
     # Дуэли, статистика и прочие команды
@@ -10264,6 +10606,8 @@ def _resolve_known_infect_target(token: str) -> Optional[int]:
 
         if uid <= 0:
             return None
+        if BOT_ID and uid == BOT_ID:
+            return uid
 
         row = db_one(
             "SELECT user_id FROM users "
@@ -10301,6 +10645,8 @@ def _resolve_known_infect_target(token: str) -> Optional[int]:
 
     if not uname:
         return None
+    if BOT_ID and BOT_USERNAME and uname.casefold() == BOT_USERNAME.lstrip("@").casefold():
+        return int(BOT_ID)
 
     row = db_one(
         "SELECT user_id FROM users "
@@ -10644,6 +10990,23 @@ def resolve_rp_target(message, actor_id: int, args_text: str):
 
     return None, None
 
+def _rp_extra_tail(tail,target_id):
+    raw=str(tail or "").strip()
+    if not raw or not target_id:
+        return raw
+    row=get_user_row(int(target_id))
+    username=(BOT_USERNAME or "") if int(target_id)==BOT_ID else ((row["username"] or "") if row else "")
+    spans=[]
+    for token,start,end in _collect_target_tokens_from_text(raw,with_spans=True):
+        numeric=re.fullmatch(r"(?:id|tg://(?:user\?id|openmessage\?user_id)=)([0-9]+)",token,re.I)
+        if ((numeric and int(numeric[1])==int(target_id)) or
+                (username and _extract_public_username_token(token).casefold()==username.lstrip("@").casefold())):
+            spans.append((start,end))
+    for start,end in sorted(set(spans),reverse=True):
+        left,right=raw[:start].rstrip(),raw[end:].lstrip()
+        raw=(left+" "+right).strip() if left and right else left+right
+    return raw
+
 def _parse_rp_message(text: str, actor_id: int):
     first, _, comment = (text or "").strip().partition("\n")
     first = strip_bio_prefix(first)
@@ -10747,17 +11110,7 @@ def _rp_insert_event(action_key: str, actor_id: int, target_id: int):
         commit=True
     )
 
-# рп-статистика и её настройка
-def _rp_stats_actions() -> dict:
-    items = {}
-    for key, action in load_rp_actions().items():
-        if key != action["stats_key"] or not (action["stat1"] or action["stat2"]):
-            continue
-        if "stats_emoji" in action:
-            action = dict(action, emoji=action["stats_emoji"], premium_id=action["stats_premium_id"])
-        items[key] = action
-    return items
-
+# Учёт и подсчёт РП. Настройки и показ переданы в modules/statistic.py.
 def _rp_stats_counts(uid):
     catalog = load_rp_actions()
     counts = {}
@@ -10774,189 +11127,6 @@ def _rp_stats_counts(uid):
             sent, received = counts.get(key, (0, 0))
             counts[key] = sent + row["sent"], received + row["received"]
     return counts
-
-def _rp_stats_preferences(uid: int, operation: str = "", key: str = "") -> tuple[set, bool]:
-    with DB_LOCK:
-        row = db_one(
-            "SELECT selected_json, random_mode FROM rp_stats_settings WHERE user_id=?",
-            (int(uid),)
-        )
-        selected = set()
-        random_mode = True
-        if row:
-            try:
-                values = json.loads(row["selected_json"] or "[]")
-                if isinstance(values, list):
-                    selected = {value for value in values if isinstance(value, str)}
-            except (TypeError, ValueError):
-                pass
-            random_mode = bool(int(row["random_mode"]))
-        catalog = load_rp_actions()
-        selected = {catalog[k]["stats_key"] for k in selected if k in catalog}
-        if not operation:
-            return selected, random_mode
-        actions = _rp_stats_actions()
-        if operation in ("toggle", "on", "off"):
-            if key not in actions:
-                raise ValueError("📑 Действие больше недоступно в настройках статистики.")
-            if operation == "on" or (operation == "toggle" and key not in selected):
-                selected.add(key)
-            else:
-                selected.discard(key)
-        elif operation == "all":
-            selected.update(actions)
-        elif operation == "none":
-            selected.clear()
-            random_mode = False
-        elif operation == "random":
-            random_mode = not random_mode
-        elif operation in ("random_on", "random_off"):
-            random_mode = operation == "random_on"
-        else:
-            raise ValueError("📑Неизвестная настройка РП-статистики.")
-        db_exec(
-            "INSERT INTO rp_stats_settings(user_id, selected_json, random_mode) VALUES (?,?,?) "
-            "ON CONFLICT(user_id) DO UPDATE SET "
-            "selected_json=excluded.selected_json, random_mode=excluded.random_mode",
-            (int(uid), json.dumps(sorted(selected), ensure_ascii=False), int(random_mode)),
-            commit=True
-        )
-        return selected, random_mode
-
-def render_rp_stats_text(uid: int) -> str:
-    actions = _rp_stats_actions()
-    selected, random_mode = _rp_stats_preferences(uid)
-    keys = [key for key in actions if key in selected]
-    if random_mode:
-        pool = keys or list(actions)
-        keys = [random.choice(pool)] if pool else []
-    lines = [
-        "📊 СТАТИСТИКА РП ДЕЙСТВИЙ:",
-        "",
-        "Эмодзи|Действие|Вы применили|На вас применили",
-    ]
-    if keys:
-        counts = _rp_stats_counts(uid)
-        lines.append("<blockquote expandable>")
-        for key in keys:
-            action = actions[key]
-            sent, received = counts.get(key, (0, 0))
-            emo = rp_premium_emoji_html(action["emoji"], action["premium_id"])
-            fields = [emo]
-            if action["stat1"]:
-                fields.append(f'{h(action["stat1"])}: {sent}')
-            if action["stat2"]:
-                fields.append(f'{h(action["stat2"])}: {received}')
-            lines.append(" | ".join(fields))
-        lines.append("</blockquote>")
-    return "\n".join(lines)
-
-def rp_stats_settings_screen(uid: int, page: int = 1, *, from_settings=False, from_profile=False):
-    actions = _rp_stats_actions()
-    items = list(actions.items())
-    selected, random_mode = _rp_stats_preferences(uid)
-    page_size = 16
-    pages = max(1, (len(items) + page_size - 1) // page_size)
-    page = max(1, min(int(page), pages))
-    start = (page - 1) * page_size
-    lines = ["⚙️ Параметры рп статистики", "", "<blockquote expandable>"]
-    kb = InlineKeyboardMarkup()
-    buttons = []
-    tag = "RPSF" if from_profile else "RPSP" if from_settings else "RPS"
-    prefix = f"{tag}:{int(uid)}:"
-    for number, (key, action) in enumerate(items[start:start + page_size], start + 1):
-        enabled = key in selected
-        emo = rp_premium_emoji_html(action["emoji"], action["premium_id"])
-        lines.append(
-            f'{number}. {emo} {h(action["trigger"])} | {"✅" if enabled else "❎"}'
-        )
-        token = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
-        buttons.append(_raw_button_build(
-            str(number), callback_data=f"{prefix}t{token}:{page}",
-            style="success" if enabled else "danger"
-        ))
-    if not items:
-        lines.append("Пусто. Даже слишком...")
-    lines.append("</blockquote>")
-    if pages > 1:
-        lines.append(f"Страница {page}/{pages}")
-    for offset in range(0, len(buttons), 8):
-        kb.row(*buttons[offset:offset + 8])
-    controls = []
-    if any(key not in selected for key in actions):
-        controls.append(_raw_button_build(
-            "Включить всё", callback_data=f"{prefix}all:{page}", style="success"
-        ))
-    if selected.intersection(actions) or random_mode:
-        controls.append(_raw_button_build(
-            "Отключить всё", callback_data=f"{prefix}none:{page}", style="danger"
-        ))
-    controls.append(_raw_button_build(
-        "🎲", callback_data=f"{prefix}random:{page}",
-        style="success" if random_mode else "danger"
-    ))
-    kb.row(*controls)
-    nav = []
-    if page > 1:
-        nav.append(_raw_button_build("‹", callback_data=f"{prefix}page:{page - 1}"))
-    if page < pages:
-        nav.append(_raw_button_build("›", callback_data=f"{prefix}page:{page + 1}"))
-    if nav:
-        kb.row(*nav)
-    if from_profile:
-        kb.add(_ikb("❰ К профилю", callback_data=f"PRF:{uid}:open"))
-    elif from_settings:
-        kb.add(_ikb("❰ К параметрам", callback_data=_settings_cb(uid, "OPEN_SETTINGS")))
-    return "\n".join(lines), kb
-
-def handle_rp_stats_settings_command(message, parsed):
-    if message.chat.type != "private":
-        _deny_command_chat_scope(message, "private_bot")
-        return
-    if is_channel_sender_message(message) or not getattr(message, "from_user", None):
-        return
-    uid = int(message.from_user.id)
-    arg = " ".join(str(parsed.args or "").split()).lower()
-    if parsed.cmd == "rp_stats_settings" and arg in ("инфо", "информация"):
-        bot.reply_to(
-            message,
-            "📑Подробнее по командам рп статистики."
-            "\n\n🔸Открыть статистику рп: «<code>Био рп стата</code>», «<code>Био рп стат</code>», «<code>Био рпстат</code>», «<code>Био рпстата</code>»"
-            "\n🔸Открыть настройки: «<code>Био рпсн</code>»"
-            "\n🔸Изменить пункт: «<code>Био +рпсн</code>/<code>Био -рпсн</code>» + {название/номер}",
-            parse_mode="HTML", disable_web_page_preview=True
-        )
-        return
-    if parsed.cmd in ("rp_stats_settings_on", "rp_stats_settings_off"):
-        enabled = parsed.cmd == "rp_stats_settings_on"
-        if arg in ("все", "всё"):
-            _rp_stats_preferences(uid, "all" if enabled else "none")
-        elif arg in ("рандом", "р", "случайность", "случайно", "случ", "слн"):
-            _rp_stats_preferences(uid, "random_on" if enabled else "random_off")
-        else:
-            actions = _rp_stats_actions()
-            keys = list(actions)
-            key = ""
-            if re.fullmatch(r"[0-9]+", arg):
-                number = int(arg) if len(arg) <= 8 else 0
-                if 1 <= number <= len(keys):
-                    key = keys[number - 1]
-            else:
-                action = load_rp_actions().get(arg)
-                if action and action["stats_key"] in actions:
-                    key = action["stats_key"]
-            if not key:
-                bot.reply_to(message, _command_hint_text('Укажите название или номер действия из настроек'))
-                return
-            _rp_stats_preferences(uid, "on" if enabled else "off", key)
-    elif arg:
-        bot.reply_to(message, _command_hint_text('Подсказка по командам: «Био рпсн инфо»'))
-        return
-    text, kb = rp_stats_settings_screen(uid)
-    if parsed.cmd in ("rp_stats_settings_on", "rp_stats_settings_off"):
-        text = "✅ Изменение сохранено\n\n" + text
-    bot.reply_to(message, text, parse_mode="HTML", reply_markup=kb,
-                 disable_web_page_preview=True)
 
 def _create_rp_offer(
     actor_id: int,
@@ -11118,83 +11288,26 @@ def _merge_placeholder_for_uid_if_possible(user_or_id):
     fake.last_name = row["last_name"] or ""
     _merge_placeholder_to_real_user(fake)
 
+_NAME_RESTRICTION_KINDS = {"user":"имени пользователя", "lab":"имени лабы", "pat":"имени патогена",
+                           "corp":"названия корпорации", "gend":"гендерных названий", "ws":"названия Мастерской"}
+
 def get_name_restriction_row(user_id: int):
-    return db_one(
-        "SELECT user_id, "
-        "user_locked, user_by, user_at, user_reason, "
-        "lab_locked, lab_by, lab_at, lab_reason, "
-        "pat_locked, pat_by, pat_at, pat_reason, "
-        "corp_locked, corp_by, corp_at, corp_reason "
-        "FROM user_name_restrictions WHERE user_id=? LIMIT 1",
-        (int(user_id),)
-    )
+    return db_one("SELECT * FROM user_name_restrictions WHERE user_id=? LIMIT 1", (int(user_id),))
 
 def set_name_restriction(user_id: int, kind: str, locked: int, imposed_by: int, reason: str):
-    uid = int(user_id)
-    agent = int(imposed_by)
-    reason = str(reason or "")[:50]
-    now = now_ts()
+    if kind not in _NAME_RESTRICTION_KINDS:
+        raise ValueError("Неизвестный вид ограничения")
+    uid=int(user_id); locked=int(bool(locked))
+    with DB_LOCK:
+        db_exec(f"INSERT INTO user_name_restrictions(user_id,{kind}_locked,{kind}_by,{kind}_at,{kind}_reason) "
+                f"VALUES (?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET {kind}_locked=excluded.{kind}_locked, "
+                f"{kind}_by=excluded.{kind}_by,{kind}_at=excluded.{kind}_at,{kind}_reason=excluded.{kind}_reason",
+                (uid,locked,int(imposed_by) if locked else 0,now_ts() if locked else 0,str(reason or "")[:50] if locked else ""),commit=True)
+        db_exec("DELETE FROM user_name_restrictions WHERE user_id=? AND " + " AND ".join(f"{k}_locked=0" for k in _NAME_RESTRICTION_KINDS),(uid,),commit=True)
 
-    row = get_name_restriction_row(uid)
-    cur = dict(row) if row else {
-        "user_locked": 0, "user_by": 0, "user_at": 0, "user_reason": "",
-        "lab_locked": 0, "lab_by": 0, "lab_at": 0, "lab_reason": "",
-        "pat_locked": 0, "pat_by": 0, "pat_at": 0, "pat_reason": "",
-        "corp_locked": 0, "corp_by": 0, "corp_at": 0, "corp_reason": "",
-    }
-
-    if kind == "user":
-        cur["user_locked"] = int(locked)
-        cur["user_by"] = agent if int(locked) == 1 else 0
-        cur["user_at"] = now if int(locked) == 1 else 0
-        cur["user_reason"] = reason if int(locked) == 1 else ""
-    elif kind == "lab":
-        cur["lab_locked"] = int(locked)
-        cur["lab_by"] = agent if int(locked) == 1 else 0
-        cur["lab_at"] = now if int(locked) == 1 else 0
-        cur["lab_reason"] = reason if int(locked) == 1 else ""
-    elif kind == "pat":
-        cur["pat_locked"] = int(locked)
-        cur["pat_by"] = agent if int(locked) == 1 else 0
-        cur["pat_at"] = now if int(locked) == 1 else 0
-        cur["pat_reason"] = reason if int(locked) == 1 else ""
-    else:
-        cur["corp_locked"] = int(locked)
-        cur["corp_by"] = agent if int(locked) == 1 else 0
-        cur["corp_at"] = now if int(locked) == 1 else 0
-        cur["corp_reason"] = reason if int(locked) == 1 else ""
-
-    if (
-        int(cur["user_locked"]) == 0
-        and int(cur["lab_locked"]) == 0
-        and int(cur["pat_locked"]) == 0
-        and int(cur["corp_locked"]) == 0
-    ):
-        db_exec("DELETE FROM user_name_restrictions WHERE user_id=?", (uid,), commit=True)
-        return
-
-    db_exec(
-        "INSERT INTO user_name_restrictions("
-        "user_id, "
-        "user_locked, user_by, user_at, user_reason, "
-        "lab_locked, lab_by, lab_at, lab_reason, "
-        "pat_locked, pat_by, pat_at, pat_reason, "
-        "corp_locked, corp_by, corp_at, corp_reason"
-        ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
-        "ON CONFLICT(user_id) DO UPDATE SET "
-        "user_locked=excluded.user_locked, user_by=excluded.user_by, user_at=excluded.user_at, user_reason=excluded.user_reason, "
-        "lab_locked=excluded.lab_locked, lab_by=excluded.lab_by, lab_at=excluded.lab_at, lab_reason=excluded.lab_reason, "
-        "pat_locked=excluded.pat_locked, pat_by=excluded.pat_by, pat_at=excluded.pat_at, pat_reason=excluded.pat_reason, "
-        "corp_locked=excluded.corp_locked, corp_by=excluded.corp_by, corp_at=excluded.corp_at, corp_reason=excluded.corp_reason",
-        (
-            uid,
-            int(cur["user_locked"]), int(cur["user_by"]), int(cur["user_at"]), str(cur["user_reason"]),
-            int(cur["lab_locked"]), int(cur["lab_by"]), int(cur["lab_at"]), str(cur["lab_reason"]),
-            int(cur["pat_locked"]), int(cur["pat_by"]), int(cur["pat_at"]), str(cur["pat_reason"]),
-            int(cur["corp_locked"]), int(cur["corp_by"]), int(cur["corp_at"]), str(cur["corp_reason"]),
-        ),
-        commit=True
-    )
+def _name_restricted(uid, kind):
+    row=get_name_restriction_row(int(uid))
+    return bool(row and row[kind+"_locked"])
 
 def _blacklist_collect_rows() -> list[dict]:
     out: Dict[int, dict] = {}
@@ -11222,62 +11335,19 @@ def _blacklist_collect_rows() -> list[dict]:
             item["agents"].append(int(r["banned_by"]))
         item["latest_ts"] = max(int(item["latest_ts"]), int(r["banned_at"] or 0))
 
-    locks = db_all(
-        "SELECT user_id, "
-        "user_locked, user_by, user_at, user_reason, "
-        "lab_locked, lab_by, lab_at, lab_reason, "
-        "pat_locked, pat_by, pat_at, pat_reason, "
-        "corp_locked, corp_by, corp_at, corp_reason "
-        "FROM user_name_restrictions "
-        "WHERE user_locked=1 OR lab_locked=1 OR pat_locked=1 OR corp_locked=1 "
-        "ORDER BY user_id DESC"
-    ) or []
-
+    locks = db_all("SELECT * FROM user_name_restrictions WHERE " + " OR ".join(f"{k}_locked=1" for k in _NAME_RESTRICTION_KINDS)) or []
     for r in locks:
-        uid = int(r["user_id"])
-        u = get_user_row(uid)
-        item = out.setdefault(uid, {
-            "user_id": uid,
-            "statuses": [],
-            "reasons": [],
-            "agents": [],
-            "latest_ts": 0,
-            "username": ((u["username"] or "").strip() if u else ""),
-            "first_name": ((u["first_name"] or "").strip() if u else ""),
-            "last_name": ((u["last_name"] or "").strip() if u else ""),
-        })
-
-        if int(r["user_locked"] or 0) == 1:
-            item["statuses"].append("имени пользователя")
-            if (r["user_reason"] or "").strip():
-                item["reasons"].append((r["user_reason"] or "").strip())
-            if int(r["user_by"] or 0) > 0:
-                item["agents"].append(int(r["user_by"]))
-            item["latest_ts"] = max(int(item["latest_ts"]), int(r["user_at"] or 0))
-
-        if int(r["lab_locked"] or 0) == 1:
-            item["statuses"].append("имени лабы")
-            if (r["lab_reason"] or "").strip():
-                item["reasons"].append((r["lab_reason"] or "").strip())
-            if int(r["lab_by"] or 0) > 0:
-                item["agents"].append(int(r["lab_by"]))
-            item["latest_ts"] = max(int(item["latest_ts"]), int(r["lab_at"] or 0))
-
-        if int(r["pat_locked"] or 0) == 1:
-            item["statuses"].append("имени патогена")
-            if (r["pat_reason"] or "").strip():
-                item["reasons"].append((r["pat_reason"] or "").strip())
-            if int(r["pat_by"] or 0) > 0:
-                item["agents"].append(int(r["pat_by"]))
-            item["latest_ts"] = max(int(item["latest_ts"]), int(r["pat_at"] or 0))
-
-        if int(r["corp_locked"] or 0) == 1:
-            item["statuses"].append("названия корпорации")
-            if (r["corp_reason"] or "").strip():
-                item["reasons"].append((r["corp_reason"] or "").strip())
-            if int(r["corp_by"] or 0) > 0:
-                item["agents"].append(int(r["corp_by"]))
-            item["latest_ts"] = max(int(item["latest_ts"]), int(r["corp_at"] or 0))
+        uid=int(r["user_id"]);u=get_user_row(uid)
+        item=out.setdefault(uid,{"user_id":uid,"statuses":[],"reasons":[],"agents":[],"latest_ts":0,
+            "username":((u["username"] or "").strip() if u else ""),
+            "first_name":((u["first_name"] or "").strip() if u else ""),
+            "last_name":((u["last_name"] or "").strip() if u else "")})
+        for k,label in _NAME_RESTRICTION_KINDS.items():
+            if not r[k+"_locked"]:continue
+            item["statuses"].append(label)
+            if (r[k+"_reason"] or "").strip():item["reasons"].append(r[k+"_reason"].strip())
+            if int(r[k+"_by"] or 0)>0:item["agents"].append(int(r[k+"_by"]))
+            item["latest_ts"]=max(int(item["latest_ts"]),int(r[k+"_at"] or 0))
 
     rows = list(out.values())
     rows.sort(key=lambda x: (int(x["latest_ts"]), int(x["user_id"])), reverse=True)
@@ -11414,9 +11484,10 @@ def _users_default_filters() -> dict:
         "lab": "all",        # all / labs / no_labs
         "new_only": False,   # False / True
         "pm_only": False,    # False / True
+        "deleted_only": False,
     }
 
-def _users_normalize_filters(view="overall", kind="all", lab="all", new_only=False, pm_only=False) -> dict:
+def _users_normalize_filters(view="overall", kind="all", lab="all", new_only=False, pm_only=False, deleted_only=False) -> dict:
     view = str(view or "overall").strip().lower()
     kind = str(kind or "all").strip().lower()
     lab = str(lab or "all").strip().lower()
@@ -11433,16 +11504,20 @@ def _users_normalize_filters(view="overall", kind="all", lab="all", new_only=Fal
     new_only = bool(new_only)
     pm_only = bool(pm_only)
 
+    deleted_only = bool(deleted_only) and kind == "users"
     if kind != "users":
         lab = "all"
-        new_only = False
         pm_only = False
+        new_only = new_only and kind == "bots"
+    if deleted_only:
+        new_only = False
 
     if view in ("chats", "channels"):
         kind = "all"
         lab = "all"
         new_only = False
         pm_only = False
+        deleted_only = False
 
     return {
         "view": view,
@@ -11450,6 +11525,7 @@ def _users_normalize_filters(view="overall", kind="all", lab="all", new_only=Fal
         "lab": lab,
         "new_only": new_only,
         "pm_only": pm_only,
+        "deleted_only": deleted_only,
     }
 
 def _parse_users_filters_from_args(args_text: str) -> dict:
@@ -11482,6 +11558,9 @@ def _parse_users_filters_from_args(args_text: str) -> dict:
             f["lab"] = "no_labs"
         elif t in ("нов", "новые", "new"):
             f["new_only"] = True
+        elif t in ("удалённые", "удаленные", "deleted", "⚰️"):
+            f["kind"] = "users"
+            f["deleted_only"] = True
         elif t in ("лс", "ls"):
             f["kind"] = "users"
             f["pm_only"] = True
@@ -11491,7 +11570,7 @@ def _parse_users_filters_from_args(args_text: str) -> dict:
         kind=f["kind"],
         lab=f["lab"],
         new_only=f["new_only"],
-        pm_only=f["pm_only"]
+        pm_only=f["pm_only"], deleted_only=f["deleted_only"]
     )
 
 def _users_is_new(first_seen: int, first_seen_verified: int) -> bool:
@@ -11509,14 +11588,14 @@ def _users_is_recent(last_seen: int) -> bool:
         return False
     return (int(now_ts()) - ls) <= int(USERS_RECENT_SEC)
 
-def _users_cb(page: int, *, view="overall", kind="all", lab="all", new_only=False, pm_only=False) -> str:
-    f = _users_normalize_filters(view=view, kind=kind, lab=lab, new_only=new_only, pm_only=pm_only)
+def _users_cb(page: int, *, view="overall", kind="all", lab="all", new_only=False, pm_only=False, deleted_only=False) -> str:
+    f = _users_normalize_filters(view=view, kind=kind, lab=lab, new_only=new_only, pm_only=pm_only, deleted_only=deleted_only)
     v = "c" if f["view"] == "chats" else ("h" if f["view"] == "channels" else "o")
     k = "b" if f["kind"] == "bots" else ("u" if f["kind"] == "users" else "a")
     l = "l" if f["lab"] == "labs" else ("n" if f["lab"] == "no_labs" else "a")
     n = "1" if f["new_only"] else "0"
     pm = "1" if f["pm_only"] else "0"
-    return f"{USERSUI_TAG}:{int(page)}:{v}:{k}:{l}:{n}:{pm}"
+    return f"{USERSUI_TAG}:{int(page)}:{v}:{k}:{l}:{n}:{pm}:{int(f['deleted_only'])}"
 
 def _users_parse_cb(data: str) -> Optional[dict]:
     try:
@@ -11527,7 +11606,7 @@ def _users_parse_cb(data: str) -> Optional[dict]:
                 "filters": _users_default_filters()
             }
 
-        if len(p) not in (6, 7) or p[0] != USERSUI_TAG:
+        if len(p) not in (6, 7, 8) or p[0] != USERSUI_TAG:
             return None
 
         page = int(p[1])
@@ -11544,7 +11623,7 @@ def _users_parse_cb(data: str) -> Optional[dict]:
                 kind=kind,
                 lab=lab,
                 new_only=new_only,
-                pm_only=pm_only
+                pm_only=pm_only, deleted_only=(len(p) >= 8 and p[7] == "1")
             )
         }
     except Exception:
@@ -11607,29 +11686,22 @@ def _users_toggle_lab_filters(current: Optional[dict], target_lab: str) -> dict:
         f = _users_normalize_filters(view=f["view"], kind="users", lab="all", new_only=False)
 
     if f["lab"] == target_lab:
-        return _users_normalize_filters(view=f["view"], kind="users", lab="all", new_only=False)
+        return _users_normalize_filters(**dict(f,lab="all"))
 
     return _users_normalize_filters(
         view=f["view"],
         kind="users",
         lab=target_lab,
         new_only=f["new_only"],
-        pm_only=f["pm_only"]
+        pm_only=f["pm_only"], deleted_only=f["deleted_only"]
     )
 
 def _users_toggle_new_filters(current: Optional[dict]) -> dict:
     f = _users_normalize_filters(**(current or {}))
 
-    if f["kind"] != "users":
-        f = _users_normalize_filters(view=f["view"], kind="users", lab="all", new_only=False, pm_only=False)
-
-    return _users_normalize_filters(
-        view=f["view"],
-        kind="users",
-        lab=f["lab"],
-        new_only=(not bool(f["new_only"])),
-        pm_only=f["pm_only"]
-    )
+    f["new_only"] = not f["new_only"]
+    f["deleted_only"] = False
+    return _users_normalize_filters(**f)
 
 def _users_toggle_pm_filters(current: Optional[dict]) -> dict:
     f = _users_normalize_filters(**(current or {}))
@@ -11642,13 +11714,13 @@ def _users_toggle_pm_filters(current: Optional[dict]) -> dict:
         kind="users",
         lab=f["lab"],
         new_only=f["new_only"],
-        pm_only=(not bool(f["pm_only"]))
+        pm_only=(not bool(f["pm_only"])), deleted_only=f["deleted_only"]
     )
 
 def _users_append_filter_rows(kb: InlineKeyboardMarkup, current: Optional[dict]) -> InlineKeyboardMarkup:
     f = _users_normalize_filters(**(current or {}))
 
-    kb.row(
+    first_row = [
         _ikb(
             "bots",
             callback_data=_users_cb(1, **_users_toggle_kind_filters(f, "bots")),
@@ -11659,7 +11731,11 @@ def _users_append_filter_rows(kb: InlineKeyboardMarkup, current: Optional[dict])
             callback_data=_users_cb(1, **_users_toggle_kind_filters(f, "users")),
             style=("success" if f["kind"] == "users" else "primary")
         ),
-    )
+    ]
+    if f["kind"] == "users":
+        filtered = dict(f, deleted_only=not f["deleted_only"], new_only=False)
+        first_row.append(_ikb("⚰️", callback_data=_users_cb(1, **filtered), style="success" if f["deleted_only"] else "primary"))
+    kb.row(*first_row)
 
     if f["kind"] == "users":
         kb.row(
@@ -11685,6 +11761,8 @@ def _users_append_filter_rows(kb: InlineKeyboardMarkup, current: Optional[dict])
             ),
         )
 
+    if f["kind"] == "bots":
+        kb.row(_ikb("🆕", callback_data=_users_cb(1, **_users_toggle_new_filters(f)), style="success" if f["new_only"] else "primary"))
     return kb
 
 def _known_chats_cb(page: int) -> str:
@@ -11791,7 +11869,7 @@ def render_known_chats_text(page: int) -> tuple[str, Optional[InlineKeyboardMark
     for idx, row in enumerate(part, start + 1):
         lines.append(
             f"{idx}. {row.get('admin_mark') or ''}<b>{h(row['title'])}</b> "
-            f"{_fmt_k(int(row.get('users_count') or 0))} | {row['owner_tag']}"
+            f"{_fmt_k(int(row.get('users_count') or 0))} | <code>{int(row['chat_id'])}</code> | {row['owner_tag']}"
         )
     lines.append("</blockquote>")
     lines.append("<blockquote>❇️ — бот является администратором чата.</blockquote>")
@@ -11942,7 +12020,7 @@ def render_known_channels_text(page: int) -> tuple[str, Optional[InlineKeyboardM
     for idx, row in enumerate(part, start + 1):
         lines.append(
             f"{idx}. {row.get('admin_mark') or ''}<b>{h(row['title'])}</b> "
-            f"{_fmt_k(int(row.get('users_count') or 0))} | {row['owner_tag']}"
+            f"{_fmt_k(int(row.get('users_count') or 0))} | <code>{int(row['channel_id'])}</code> | {row['owner_tag']}"
         )
 
     lines.append("</blockquote>")
@@ -12026,12 +12104,14 @@ def _users_collect_rows(filters: Optional[dict] = None) -> list[dict]:
         if f["kind"] == "users" and is_bot == 1:
             continue
 
+        if f["new_only"] and not is_new:
+            continue
+        if f["deleted_only"] and not deleted:
+            continue
         if f["kind"] == "users":
             if f["lab"] == "labs" and lab_active != 1:
                 continue
             if f["lab"] == "no_labs" and lab_active == 1:
-                continue
-            if f["new_only"] and not is_new:
                 continue
             if f["pm_only"] and pm_opened != 1:
                 continue
@@ -12086,7 +12166,7 @@ def render_users_text(page: int, filters: Optional[dict] = None) -> tuple[str, O
     total_channels = _bot_channel_count()
 
     if f["kind"] == "bots":
-        title = "📑 Список известных ботов"
+        title = "📑 Список известных ботов" + (" (новые)" if f["new_only"] else "")
         shown_users_count = None
         shown_bots_count = total
     elif f["kind"] == "users":
@@ -12099,6 +12179,8 @@ def render_users_text(page: int, filters: Optional[dict] = None) -> tuple[str, O
 
         if bool(f["new_only"]):
             title += " (новые)"
+        if f["deleted_only"]:
+            title += " (удалённые)"
         if bool(f["pm_only"]):
             title += " (лс с ботом)"
 
@@ -12150,7 +12232,7 @@ def render_users_text(page: int, filters: Optional[dict] = None) -> tuple[str, O
     lines.append(
         "<blockquote>"
         "💭 — пользователь открывал личные сообщения с ботом.\n"
-        "🆕 — новый пользователь.\n"
+        "🆕 — новый пользователь или бот.\n"
         "🆙 — активность за последние 30 минут.\n"
         "🥼 — агент, старший агент или разработчик бота."
         + ("\n🤖 — бот." if f["kind"] != "bots" else "")
@@ -12515,11 +12597,13 @@ def _agents_panel_agent_section_lines(chat_type: str) -> list[str]:
     lines.append("/bot_ban + {причина с новой строки} — заблокировать пользователя")
     lines.append("/bot_unban — разблокировать пользователя")
     lines.append("/remake_lab — восстановить лабораторию")
-    lines.append("/delete — удалить пользователя из db")
+    lines.append("/delete — удалить пользователя, чат или канал из db")
     lines.append("<code>/+lab_name</code> | <code>/-lab_name</code> + {причина с новой строки} — разрешает/запрещает имена лаборатории для пользователя")
     lines.append("<code>/+pat_name</code> | <code>/-pat_name</code> + {причина с новой строки} — разрешает/запрещает имена патогена для пользователя")
     lines.append("<code>/+user_name</code> | <code>/-user_name</code> + {причина с новой строки} — разрешает/запрещает смену имени для пользователя")
     lines.append("<code>/+corp_name</code> | <code>/-corp_name</code> + {причина с новой строки} — разрешает/запрещает имена корпорации для пользователя")
+    lines.append("<code>/+gend_name</code> | <code>/-gend_name</code> + {причина с новой строки} — разрешает/запрещает кастомные гендерные названия")
+    lines.append("<code>/+ws_name</code> | <code>/-ws_name</code> + {причина с новой строки} — разрешает/запрещает название Мастерской")
     lines.append("/blacklist — список пользователей с ограничениями")
 
     if not is_group:
@@ -12544,9 +12628,14 @@ def _agents_panel_owner_section_lines(uid: int, chat_type: str = "private") -> l
         return lines
     lines.append("/its + {ссылка} + {<code>бот</code>|<code>юзер</code>} — ручное редактирование списка")
     lines.append("/reguser + {ссылка} — ручная регистрация")
+    lines.append("/module — управление событием")
+    lines.append("/event_cof — изменить коэффициент события")
+    lines.append("/event_stat — коэффициенты события")
     lines.append("")
     lines.append("💾 Data Base")
     lines.append("/db_fife_stat — параметры базы данных")
+    lines.append("/users_reload {период} — автопроверка аккаунтов от 1 дня до 1 года")
+    lines.append("/users_reload now — проверить аккаунты сейчас")
     lines.append("/db_fife_msg + {период} — автосэйв таймер")
     lines.append("/db_fife — файл базы данных")
     lines.append("/db_fife_upd — обновить базу данных")
@@ -12587,6 +12676,7 @@ def _agents_panel_creator_section_lines(chat_type: str = "private") -> list[str]
     lines = []
     lines.append("📒 <b>Для разработчика</b>")
     lines.append("<blockquote expandable>")
+    lines.append("/gift_test — собрать пробную карточку подарка")
     if _agents_panel_is_group_chat_type(chat_type):
         lines.extend(("/owner — назначить старшего агента",
                       "/owner_remove — снять старшего агента",
@@ -12607,12 +12697,15 @@ def _agents_panel_creator_section_lines(chat_type: str = "private") -> list[str]
     lines.append("⚙️BOT Settings")
     lines.append("/botsettings, /bs — настройки бота")
     lines.append("/botsettings + {переменная}, /bs + {переменная} — ручное переключение параметра бота")
+    lines.append("/modules — состояние модулей")
+    lines.append("/modules update — проверить и обновить модули")
     lines.append("/reload {id_old} {id_new} — восстановить данные после подтверждения удаления")
     lines.append("")
     lines.append("🖨️ Редактура")    
     lines.append("/file_id — ID медиа, стикера или эмодзи ответом на сообщение в ЛС")
-    lines.append("/q + {количество} — сделать цитату ответом на сообщение")
-    lines.append("/qg + {название} — собрать PNG из ID стикеров, указанных с новой строки")
+    if _bw_feature_available("quote_create"):
+        lines.append("/q + {количество} — сделать цитату ответом на сообщение")
+        lines.append("/qg + {название} — собрать PNG из ID стикеров, указанных с новой строки")
     lines.append("")
     lines.extend(render_creator_post_config_section())
     lines.append("/post_agents — сообщение всем агентам техподдержки")
@@ -12948,7 +13041,7 @@ def _recovery_merge_game(old,new,*,roles_ok):
         ("corp_invites",("user_id","invited_by")), ("corp_requests",("user_id",)),
         ("message_stats",("user_id",)), ("promo_codes",("created_by",)),
         ("chat_auto_delete",("updated_by",)),
-        ("user_name_restrictions",("user_by","lab_by","pat_by","corp_by")),
+        ("user_name_restrictions",("user_by","lab_by","pat_by","corp_by","gend_by","ws_by")),
         ("channel_managers",("added_by",)), ("bot_owners",("added_by",)),
         ("support_agents",("added_by",)), ("bot_bans",("banned_by",))
     ):
@@ -12981,7 +13074,7 @@ def _recovery_merge_game(old,new,*,roles_ok):
 
     if restrictions:
         conn.execute("UPDATE OR IGNORE user_name_restrictions SET user_id=? WHERE user_id=?", (new,old))
-        for kind in ("user","lab","pat","corp"):
+        for kind in ("user","lab","pat","corp","gend","ws"):
             if restrictions[kind+"_locked"]:
                 cols = [kind+"_"+item for item in ("locked","by","at","reason")]
                 conn.execute("UPDATE user_name_restrictions SET "+",".join(c+"=?" for c in cols)
@@ -13104,6 +13197,7 @@ def _purge_user_data(user_id: int, *, full_delete: bool):
                     ("bot_bans", "banned_by"), ("promo_codes", "created_by"), ("users", "notify_chat_id"),
                     ("user_name_restrictions", "user_by"), ("user_name_restrictions", "lab_by"),
                     ("user_name_restrictions", "pat_by"), ("user_name_restrictions", "corp_by"),
+                    ("user_name_restrictions", "gend_by"), ("user_name_restrictions", "ws_by"),
                 ):
                     if column != "notify_chat_id" or uid > 0:
                         conn.execute(f"UPDATE {table} SET {column}=0 WHERE {column}=?", (uid,))
@@ -13497,6 +13591,11 @@ def kb_db_file_stat(owner_id: int):
             )
         )
 
+    kb.row(_ikb(
+        "Сбросить автопроверку",
+        callback_data=_dbstat_cb(int(owner_id), "AUDIT_RESET"),
+        style="danger"
+    ))
     return kb
 
 def _db_schedule_set(user_id: int, spec: dict):
@@ -13596,67 +13695,26 @@ def _copy_file_to_temp(src_path: str, prefix: str, suffix: str = "") -> str:
             pass
         return ""
 
+def _db_file_sources():
+    return (("main_db",DB_PATH,DB_BACKUP_MAIN_PATH,"bio_war.db","Основная база данных"),
+            ("deleted_db",DELETED_DB_PATH,DB_BACKUP_DELETED_PATH,"deleted_labs.db","База удалённых лабораторий"),
+            ("event_db",NEW_YEAR_DB_PATH,DB_BACKUP_EVENT_PATH,"new_year_event.db","Новогоднее событие"),
+            ("chats_db",DELETED_CHATS_DB_PATH,DB_BACKUP_CHATS_PATH,"deleted_chats.db","База удалённых чатов"))
+
 def _db_export_collect_parts(source_kind: str):
-    kind = str(source_kind or "").strip().upper()
-    parts = []
-    temp_paths = []
+    kind=str(source_kind or "").upper();parts=[];temp_paths=[]
+    if kind not in ("MAIN","BACKUP"):return [],[],"📑 Неизвестный тип источника базы данных."
 
-    if kind == "MAIN":
-        with DB_LOCK:
-            try:
-                conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
-            except Exception:
-                pass
+    with DB_LOCK:
+        for key,live,backup,filename,label in _db_file_sources():
+            path=live if kind=="MAIN" else backup
+            if not os.path.isfile(path):continue
 
-            main_copy = _copy_file_to_temp(DB_PATH, "db_export_main", ".db")
-            wal_copy = ""
-            if _path_size(DB_PATH + "-wal") > 0:
-                wal_copy = _copy_file_to_temp(DB_PATH + "-wal", "db_export_main_wal", ".db-wal")
-
-        deleted_copy = _db_snapshot_copy(DELETED_DB_PATH, "db_export_deleted")
-
-        if main_copy:
-            parts.append((main_copy, "bio_war.db"))
-            temp_paths.append(main_copy)
-
-        if wal_copy:
-            parts.append((wal_copy, "bio_war.db-wal"))
-            temp_paths.append(wal_copy)
-
-        if deleted_copy:
-            parts.append((deleted_copy, "deleted_labs.db"))
-            temp_paths.append(deleted_copy)
-
-        if not parts:
-            return [], temp_paths, "📑 Не удалось подготовить текущую базу данных."
-
-        return parts, temp_paths, ""
-
-    if kind == "BACKUP":
-        main_copy = _copy_file_to_temp(DB_BACKUP_MAIN_PATH, "db_export_backup_main", ".db")
-        wal_copy = ""
-        if _path_size(DB_BACKUP_MAIN_WAL_PATH) > 0:
-            wal_copy = _copy_file_to_temp(DB_BACKUP_MAIN_WAL_PATH, "db_export_backup_wal", ".db-wal")
-        deleted_copy = _copy_file_to_temp(DB_BACKUP_DELETED_PATH, "db_export_backup_deleted", ".db")
-
-        if main_copy:
-            parts.append((main_copy, "bio_war.db"))
-            temp_paths.append(main_copy)
-
-        if wal_copy:
-            parts.append((wal_copy, "bio_war.db-wal"))
-            temp_paths.append(wal_copy)
-
-        if deleted_copy:
-            parts.append((deleted_copy, "deleted_labs.db"))
-            temp_paths.append(deleted_copy)
-
-        if not parts:
-            return [], temp_paths, "📑 Backup ещё не создан."
-
-        return parts, temp_paths, ""
-
-    return [], temp_paths, "📑 Неизвестный тип источника базы данных."
+            tmp=_db_snapshot_copy(path,"db_export_"+key+"_"+secrets.token_hex(4))
+            if not tmp:return [],temp_paths,f"📑 Не удалось подготовить {filename}."
+            parts.append((tmp,filename));temp_paths.append(tmp)
+    if not parts:return [],temp_paths,"📑 Backup ещё не создан." if kind=="BACKUP" else "📑 Базы данных не найдены."
+    return parts,temp_paths,""
 
 def _db_export_create_row(source_kind: str, requested_by: int, request_text: str) -> int:
     with DB_LOCK:
@@ -13820,6 +13878,10 @@ def _db_upd_sqlite_kind(path: str) -> str:
 
     if "deleted_labs" in tables:
         return "DELETED"
+    if {"event_calendar","event_players","event_seasons","event_coefficients","event_gift_offers","event_gifts"} <= tables:
+        return "EVENT"
+    if {"deleted_chats","chat_restore_requests"} <= tables:
+        return "CHATS"
 
     return ""
 
@@ -13843,103 +13905,54 @@ def _db_upd_collect_source_documents(message):
     return docs
 
 def _db_upd_resolve_local_files(local_paths: list[str]) -> tuple[bool, dict, list[str], str]:
-    cleanup_paths: list[str] = []
+    root=_db_upd_temp_path("dbupd_bundle","extract");os.makedirs(root,exist_ok=False)
+    cleanup=[root];files={}
+    def add(name,source):
+        name=_db_upd_safe_basename(name);low=name.casefold()
+        if not low.endswith((".db",".db-wal",".wal")):return
+        if low in files:raise ValueError("Повторяющееся имя файла БД")
+        dest=os.path.join(root,name)
+        with open(dest,"wb") as dst:shutil.copyfileobj(source,dst)
+        files[low]=dest
 
-    zip_paths = [p for p in local_paths if str(p).lower().endswith(".zip")]
-    if zip_paths:
-        zip_path = zip_paths[0]
-        extract_dir = _db_upd_temp_path("dbupd_zip", "extract")
-        os.makedirs(extract_dir, exist_ok=True)
-        cleanup_paths.append(extract_dir)
+    try:
+        for path in local_paths:
+            if str(path).lower().endswith(".zip"):
+                with zipfile.ZipFile(path) as z:
+                    for info in z.infolist():
+                        if not info.is_dir():
+                            with z.open(info) as source:add(info.filename,source)
+            else:
+                name=re.sub(r"^dbupd_[0-9]+_[0-9]+_","",os.path.basename(path))
+                with open(path,"rb") as source:add(name,source)
+        matched=set();bundle={};kinds={"MAIN":"main_db","DELETED":"deleted_db","EVENT":"event_db","CHATS":"chats_db"}
 
-        extracted = []
-        try:
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                for info in zf.infolist():
-                    if info.is_dir():
-                        continue
+        for low,path in list(files.items()):
+            if not low.endswith('.db'):continue
+            matches=[files[k] for k in (low+'-wal',low[:-3]+'-wal',low[:-3]+'.wal') if k in files]
 
-                    base = _db_upd_safe_basename(info.filename)
-                    low = base.lower()
-                    if not (
-                        low.endswith(".db")
-                        or low.endswith(".db-wal")
-                        or low.endswith(".wal")
-                    ):
-                        continue
+            if len(matches)>1:raise ValueError("Несколько WAL для одной БД")
 
-                    dst = os.path.join(extract_dir, base)
-                    with zf.open(info, "r") as src, open(dst, "wb") as out:
-                        shutil.copyfileobj(src, out)
+            if matches:
+                chosen=matches[0];matched.add(chosen)
+                if chosen!=path+'-wal':shutil.copyfile(chosen,path+'-wal')
+            kind=_db_upd_sqlite_kind(path)
 
-                    extracted.append(dst)
-        except Exception:
-            return False, {}, cleanup_paths, "📑 Не удалось открыть .zip архив базы данных."
+            if kind not in kinds or kinds[kind] in bundle:raise ValueError("Неизвестный или повторяющийся тип БД")
+            snap=os.path.join(root,kinds[kind]+"_"+secrets.token_hex(6)+"_snapshot.db")
+            _copy_sqlite_db_snapshot(path,snap)
 
-        if not extracted:
-            return False, {}, cleanup_paths, "📑 В архиве не найдены файлы баз данных."
+            if not _sqlite_file_integrity_ok(snap):raise ValueError("Нарушена целостность БД")
+            bundle[kinds[kind]]=snap
 
-        local_paths = extracted
+        if any(path not in matched for k,path in files.items() if not k.endswith('.db')):raise ValueError("WAL без соответствующей базы")
 
-    db_paths = [p for p in local_paths if str(p).lower().endswith(".db")]
-    wal_paths = [
-        p for p in local_paths
-        if str(p).lower().endswith(".db-wal") or str(p).lower().endswith(".wal")
-    ]
+        if not bundle:raise ValueError("Базы не найдены")
 
-    main_db = ""
-    deleted_db = ""
-    main_wal = ""
+        return True,bundle,cleanup,""
 
-    for p in db_paths:
-        kind = _db_upd_sqlite_kind(p)
-        if kind == "MAIN" and not main_db:
-            main_db = p
-        elif kind == "DELETED" and not deleted_db:
-            deleted_db = p
-
-    if main_db and wal_paths:
-        wanted = main_db + "-wal"
-        chosen = ""
-
-        main_base = os.path.basename(main_db).lower()
-        main_stem = main_base[:-3] if main_base.endswith(".db") else main_base
-
-        for p in wal_paths:
-            low = os.path.basename(p).lower()
-            if low in (
-                main_base + "-wal",
-                main_stem + ".db-wal",
-                main_stem + "-wal",
-            ):
-                chosen = p
-                break
-
-        if not chosen:
-            chosen = wal_paths[0]
-
-        if chosen != wanted:
-            try:
-                shutil.copyfile(chosen, wanted)
-                chosen = wanted
-                cleanup_paths.append(wanted)
-            except Exception:
-                pass
-
-        if os.path.exists(chosen):
-            main_wal = chosen
-
-    if not main_db and not deleted_db:
-        return False, {}, cleanup_paths, (
-            "📑 Не удалось определить тип базы данных. "
-            "Используйте .db или .zip, содержащий основную и/или deleted_labs базу."
-        )
-
-    return True, {
-        "main_db": main_db,
-        "main_wal": main_wal,
-        "deleted_db": deleted_db,
-    }, cleanup_paths, ""
+    except Exception:
+        return False,{},cleanup,"📑 Не удалось определить корректный комплект БД. Для WAL укажите соответствующий .db в одном архиве."
 
 def _import_sqlite_snapshot_into_deleted_current(snapshot_path: str) -> list[str]:
     init_deleted_db()
@@ -14090,74 +14103,109 @@ def _db_upd_copy_binary(src_path: str, dst_path: str) -> bool:
     except Exception:
         return False
 
-def _db_upd_refresh_backup_files(main_db: str = "", main_wal: str = "", deleted_db: str = "") -> tuple[bool, str]:
-    if main_db:
-        if not _sqlite_backup_file(main_db, DB_BACKUP_MAIN_PATH):
-            return False, "📑 Не удалось обновить backup основной базы данных."
+def _db_event_pending(path):
+    if not path or not os.path.isfile(path):return False
+    with closing(sqlite3.connect(path,timeout=8)) as db:
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        for table in ("event_skill_operations","event_bio_operations","event_gift_sales","event_promo_rewards"):
+            if table in tables and db.execute(f'SELECT 1 FROM "{table}" LIMIT 1').fetchone():return True
+        if "bot_runtime_settings" in tables and db.execute("SELECT 1 FROM bot_runtime_settings WHERE (key LIKE 'event:new_year:skill:%' OR key LIKE 'event:new_year:bio:%' OR key LIKE 'event:new_year:gift_sale:%' OR key LIKE 'event:new_year:promo:%') LIMIT 1").fetchone():return True
+        return False
 
-        if main_wal and os.path.exists(main_wal):
-            if not _db_upd_copy_binary(main_wal, DB_BACKUP_MAIN_WAL_PATH):
-                return False, "📑 Не удалось обновить backup WAL-файла."
+def _db_upd_replace_snapshot(src_path,dst_path):
+    with closing(sqlite3.connect(src_path,timeout=8)) as src:
+        if dst_path==DB_PATH:
+            src.backup(conn);conn.commit()
         else:
-            _db_upd_remove_path(DB_BACKUP_MAIN_WAL_PATH)
+            with closing(sqlite3.connect(dst_path,timeout=8)) as dst:
+                src.backup(dst);dst.commit();dst.execute("PRAGMA journal_mode=WAL")
+    if not _sqlite_file_integrity_ok(dst_path):raise RuntimeError("Нарушена целостность файла после импорта")
 
-    if deleted_db:
-        if not _sqlite_backup_file(deleted_db, DB_BACKUP_DELETED_PATH):
-            return False, "📑 Не удалось обновить backup базы удалённых лабораторий."
-
-    return True, ""
+def _db_upd_refresh_backup_files(main_db: str = "", main_wal: str = "", deleted_db: str = "", event_db: str = "", chats_db: str = "") -> tuple[bool, str]:
+    sources={"main_db":main_db,"deleted_db":deleted_db,"event_db":event_db,"chats_db":chats_db}
+    prepared=[];replaced=[]
+    try:
+        for key,live,backup,filename,_ in _db_file_sources():
+            if not sources[key]:continue
+            tmp=backup+"."+secrets.token_hex(4)+".tmp"
+            previous=tmp+".previous"
+            prepared.append((backup,tmp,previous,os.path.isfile(backup)))
+            if not _sqlite_backup_file(sources[key],tmp):raise RuntimeError(f"Не удалось подготовить {filename}")
+            if os.path.isfile(backup) and not _sqlite_backup_file(backup,previous):raise RuntimeError("Не удалось сохранить прежний backup")
+        for backup,tmp,previous,existed in prepared:
+            os.replace(tmp,backup);replaced.append((backup,previous,existed))
+            for suffix in ("-wal","-shm"):_db_upd_remove_path(backup+suffix)
+        return True,""
+    except Exception as exc:
+        for backup,previous,existed in reversed(replaced):
+            if existed:os.replace(previous,backup)
+            else:_db_upd_remove_path(backup)
+        send_error_report("db_backup_refresh",exc)
+        return False,"📑 Не удалось обновить резервные копии."
+    finally:
+        for backup,tmp,previous,existed in prepared:
+            _db_upd_remove_path(tmp);_db_upd_remove_path(previous)
 
 def _db_upd_apply_local_files(local_paths: list[str], source_label: str = "") -> tuple[bool, str]:
-    ok, bundle, cleanup_paths, err = _db_upd_resolve_local_files(local_paths)
+    ok,bundle,cleanup,err=_db_upd_resolve_local_files(local_paths)
     if not ok:
-        for p in cleanup_paths:
-            _db_upd_remove_path(p)
-        return False, err
-
+        for p in cleanup:_db_upd_remove_path(p)
+        return False,err
+    rollback={};changed=[];lines=[];root=cleanup[0]
     try:
-        imported_parts = []
-
-        main_db = str(bundle.get("main_db", "") or "")
-        main_wal = str(bundle.get("main_wal", "") or "")
-        deleted_db = str(bundle.get("deleted_db", "") or "")
-
-        if main_db:
-            ok_main, err_main, tables_main = _db_upd_import_main_db(main_db)
-            if not ok_main:
-                return False, err_main
-            imported_parts.append(
-                f"Основная БД: {len(tables_main)} таблиц"
-            )
-
-        if deleted_db:
-            ok_del, err_del, tables_del = _db_upd_import_deleted_db(deleted_db)
-            if not ok_del:
-                return False, err_del
-            imported_parts.append(
-                f"Deleted labs: {len(tables_del)} таблиц"
-            )
-
-        if not imported_parts:
-            return False, "📑 Не найдено содержимое для импорта."
-
-        ok_backup, err_backup = _db_upd_refresh_backup_files(
-            main_db=main_db,
-            main_wal=main_wal,
-            deleted_db=deleted_db
-        )
-        if not ok_backup:
-            return False, err_backup
-
-        lines = ["✅ Базы данных обновлены."]
-        if source_label:
-            lines.append(f"Источник: {h(source_label)}")
-        lines.extend(imported_parts)
-
-        return True, "\n".join(lines)
-
+        with DB_LOCK:
+            if (bundle.get("event_db") or bundle.get("main_db")) and any(_db_event_pending(p) for p in (NEW_YEAR_DB_PATH,DB_PATH,bundle.get("event_db"),bundle.get("main_db"))):
+                return False,"📑 Обнаружены незавершённые межбазовые операции события. Сначала завершите их в исходной сборке."
+            if "chats_db" in bundle and "main_db" not in bundle:
+                return False,"📑 Архив удалённых чатов необходимо импортировать вместе с bio_war.db: в ней находятся маркеры восстановления."
+            sources=_db_file_sources()
+            for key,live,backup,filename,label in sources:
+                if key not in bundle:continue
+                if os.path.isfile(live):
+                    snap=os.path.join(root,"rollback_"+key+".db")
+                    _copy_sqlite_db_snapshot(live,snap)
+                    if not _sqlite_file_integrity_ok(snap):raise RuntimeError("Не удалось создать обратный снимок")
+                    rollback[live]=snap
+                else:rollback[live]=None
+            try:
+                for key,live,backup,filename,label in sources:
+                    if key not in bundle:continue
+                    changed.append(live)
+                    src=bundle[key]
+                    if key=="main_db":
+                        success,message,tables=_db_upd_import_main_db(src)
+                        if not success:raise RuntimeError(message)
+                        lines.append(f"{label}: {len(tables)} таблиц")
+                    elif key=="deleted_db":
+                        success,message,tables=_db_upd_import_deleted_db(src)
+                        if not success:raise RuntimeError(message)
+                        lines.append(f"{label}: {len(tables)} таблиц")
+                    else:
+                        _db_upd_replace_snapshot(src,live);lines.append(f"{label}: обновлена")
+                if "event_db" in bundle:
+                    current=_bw_current_module(_BW_NEW_YEAR_MODULE)
+                    if current:current[1].reload_after_restore()
+                if "chats_db" in bundle:
+                    _purge_deleted_chats(now_ts())
+                success,message=_db_upd_refresh_backup_files(**bundle)
+                if not success:raise RuntimeError(message)
+            except Exception as exc:
+                try:
+                    for live in reversed(changed):
+                        previous=rollback[live]
+                        if previous:_db_upd_replace_snapshot(previous,live)
+                        else:
+                            for suffix in ("","-wal","-shm"):_db_upd_remove_path(live+suffix)
+                except Exception as rollback_exc:
+                    cleanup.clear();send_error_report("db_upd_rollback",rollback_exc)
+                    return False,"📑 Не удалось выполнить откат. Снимки сохранены в папке db_imports. Остановите бота и обратитесь к разработчику."
+                send_error_report("db_upd_apply",exc)
+                return False,"📑 Импорт отменён. Исходные данные восстановлены."
+        return True,"✅ Базы данных обновлены.\n"+(f"Источник: {h(source_label)}\n" if source_label else "")+"\n".join(lines)
+    except Exception as exc:
+        send_error_report("db_upd_prepare",exc);return False,"📑 Не удалось подготовить безопасное обновление БД."
     finally:
-        for p in cleanup_paths:
-            _db_upd_remove_path(p)
+        for p in cleanup:_db_upd_remove_path(p)
 
 def _db_upd_apply_by_db_id(db_id: int) -> tuple[bool, str]:
     row = _db_export_row_by_id(int(db_id))
@@ -14268,42 +14316,18 @@ def _send_db_export_archive(chat_id: int, requested_by: int, source_kind: str) -
         return False, "📑 Не удалось отправить архив базы данных."
 
 def _send_db_files_to_chat(chat_id: int) -> tuple[bool, str]:
-    main_copy = ""
-    deleted_copy = ""
-
+    if not can_manage_support(int(chat_id)):return False,"Недостаточно прав."
+    parts,paths,error=_db_export_collect_parts("MAIN")
     try:
-        with DB_LOCK:
-            try:
-                conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
-            except Exception:
-                pass
-
-        main_copy = _db_snapshot_copy(DB_PATH, "bio_war_snapshot")
-        deleted_copy = _db_snapshot_copy(DELETED_DB_PATH, "deleted_labs_snapshot")
-
-        if not main_copy and not deleted_copy:
-            return False, "📑 Не удалось подготовить файлы баз данных."
-
-        if main_copy:
-            with open(main_copy, "rb") as f:
-                bio = io.BytesIO(f.read())
-                bio.name = "bio_war.db"
-                bot.send_document(int(chat_id), bio, caption="Основная база данных")
-
-        if deleted_copy:
-            with open(deleted_copy, "rb") as f:
-                bio = io.BytesIO(f.read())
-                bio.name = "deleted_labs.db"
-                bot.send_document(int(chat_id), bio, caption="База удалённых лабораторий")
-
-        return True, "✅ Файлы баз данных отправлены."
+        if error:return False,error
+        labels={filename:label for _,_,_,filename,label in _db_file_sources()}
+        for path,filename in parts:
+            with open(path,"rb") as f:
+                bio=io.BytesIO(f.read());bio.name=filename
+                bot.send_document(int(chat_id),bio,caption=labels.get(filename,filename))
+        return True,"✅ Файлы баз данных отправлены."
     finally:
-        for p in (main_copy, deleted_copy):
-            try:
-                if p and os.path.exists(p):
-                    os.remove(p)
-            except Exception:
-                pass
+        for p in paths:_db_upd_remove_path(p)
 
 def render_db_file_stat_text(owner_id: int) -> str:
     nowv = int(now_ts())
@@ -14328,11 +14352,20 @@ def render_db_file_stat_text(owner_id: int) -> str:
     lines.append(f"🗃️ bio_war.db: {_fmt_file_size(main_db)}")
     lines.append(f"🧱 bio_war.db-wal: {_fmt_file_size(main_wal)} / лимит {_fmt_file_size(main_lim)}")
     lines.append(f"📦 bio_war.db-shm: {_fmt_file_size(main_shm)}")
-    lines.append(f"🗃️ deleted_labs.db: {_fmt_file_size(del_db)}")
+    lines.append("")
+    lines.append(f"🗃️ new_year_event.db: {_fmt_file_size(_path_size(NEW_YEAR_DB_PATH))}")
+    if os.path.isfile(NEW_YEAR_DB_PATH + "-wal"):
+        lines.append(f"🧱 new_year_event.db-wal: {_fmt_file_size(_path_size(NEW_YEAR_DB_PATH + '-wal'))}")
+    if os.path.isfile(NEW_YEAR_DB_PATH + "-shm"):
+        lines.append(f"📦 new_year_event.db-shm: {_fmt_file_size(_path_size(NEW_YEAR_DB_PATH + '-shm'))}")
+    lines.append("")
+    lines.append(f"📁 deleted_labs.db: {_fmt_file_size(del_db)}")
+    lines.append(f"📁 deleted_chats.db: {_fmt_file_size(_path_size(DELETED_CHATS_DB_PATH))}")
     lines.append("</blockquote>")
     lines.append(f"⏱️ До следующего PASSIVE-чекпоинта: {_format_hms(passive_left)}")
     lines.append(f"⏱️ До следующего TRUNCATE-чекпоинта: {_format_hms(truncate_left)}")
-
+    period = _account_audit_state()["period"]
+    lines.append(f"🗂️️ Период автопроверки аккаунтов: {_account_period_text(period)}")
     if next_send_ts > 0:
         lines.append("")
         lines.append(f"⏱️ До следующего автосэйва: {_format_hms(send_left)}")
@@ -14483,6 +14516,20 @@ def handle_owner_db_commands(message, parsed: "Parsed"):
         return
 
     if not can_manage_support(uid):
+        return
+
+    if parsed.cmd == "users_reload":
+        if getattr(message, "_from_timer", False):
+            return
+        spec = _account_reload_spec(parsed.args)
+        if not spec:
+            bot.reply_to(message, _RequiredCommandNotice(
+                "📑 Укажите период от 1 дня до 1 года.\n"
+                "<code>/users_reload 7 дней</code> — установить период\n"
+                "<code>/users_reload now</code> — проверить сейчас"
+            ), parse_mode="HTML")
+            return
+        bot.reply_to(message, _account_reload_request(spec))
         return
 
     if parsed.cmd == "db_fife":
@@ -14752,6 +14799,332 @@ def handle_reguser_command(message, parsed: "Parsed"):
         disable_web_page_preview=True
     )
 
+# ==== УДАЛЁННЫЕ ЧАТЫ И КАНАЛЫ · АРХИВ И ВОССТАНОВЛЕНИЕ ====
+# Архив возвращает историю и настройки, но не запускает завершённые операции.
+_CHAT_ARCHIVE_DAYS = 30
+_CHAT_ARCHIVE_TABLES = {
+    "bot_group_chats":("chat_id",), "message_stats":("chat_id",),
+    "chat_members":("chat_id",), "chat_user_names":("chat_id",), "chat_auto_delete":("chat_id",),
+    "recovery_groups":("chat_id",), "recovery_seen":("chat_id",), "recovery_links":("old_id","new_id"),
+    "bot_sent_messages":("chat_id",), "autoanswer_used_reports":("chat_id",),
+    "infection_result_messages":("chat_id",), "promo_publications":("chat_id",),
+    "channel_managers":("channel_id",), "post_channel_prefs":("channel_id",), "statpost_history":("channel_id",),
+    "quick_keyboard_chat_state":("chat_id","message_chat_id"), "quick_keyboard_editor_state":("chat_id",),
+    "balance_chain_state":("source_chat_id",), "corp_request_msgs":("chat_id",), "corp_invites":("chat_id",),
+    "duel_invites":("chat_id","msg_chat_id"), "duels":("chat_id","msg_chat_id"), "duel_bets":("chat_id",),
+    "recovery_manual":("chat_id",), "recovery_prompts":("chat_id",), "report_answer_notices":("chat_id",),
+    "user_timers":("chat_id",),
+}
+_CHAT_ARCHIVE_RESTORE = ("recovery_links","bot_group_chats","message_stats","chat_members","chat_user_names",
+    "chat_auto_delete","recovery_groups","recovery_seen","autoanswer_used_reports",
+    "promo_publications","post_channel_prefs","statpost_history",
+    "quick_keyboard_chat_state","duel_invites","duels","duel_bets")
+_CHAT_SETTING_PREFIXES = ("asu_disabled:", "ass_disabled:", "command_hints_off:","layout_auto:","bot_phrases:","layout_commands:")
+
+@contextmanager
+def _chat_archive_db():
+    with DB_LOCK, closing(sqlite3.connect(DELETED_CHATS_DB_PATH,timeout=8)) as db:
+        db.row_factory=sqlite3.Row
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=FULL")
+        db.execute("PRAGMA busy_timeout=8000")
+        with db:
+            db.execute("""CREATE TABLE IF NOT EXISTS deleted_chats(chat_id INTEGER PRIMARY KEY, title TEXT NOT NULL,
+                chat_type TEXT NOT NULL, owner_id INTEGER NOT NULL, deleted_at INTEGER NOT NULL, purge_at INTEGER NOT NULL,
+                generation TEXT NOT NULL, snapshot_json TEXT NOT NULL, state TEXT NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS chat_restore_requests(request_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id INTEGER NOT NULL, generation TEXT NOT NULL, owner_id INTEGER NOT NULL, created_at INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending', reviewer INTEGER NOT NULL DEFAULT 0, decided_at INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(chat_id,generation))""")
+            db.execute("CREATE INDEX IF NOT EXISTS deleted_chats_purge ON deleted_chats(purge_at)")
+            yield db
+
+def _chat_archive_marker(cid):
+    return "deleted_chat_archive:"+str(int(cid))
+
+def _chat_archive_active_generation(cid):
+    row=db_one("SELECT value FROM bot_runtime_settings WHERE key=?",(_chat_archive_marker(cid),))
+    return str(row[0]) if row else ""
+
+def _chat_archived_absent(cid):
+    cid=int(cid or 0)
+    return cid<0 and bool(_chat_archive_active_generation(cid)) and not db_one("SELECT 1 FROM bot_group_chats WHERE chat_id=? AND is_active=1",(cid,))
+
+def _chat_archive_reconcile(db):
+    for r in db.execute("SELECT chat_id,generation,state FROM deleted_chats WHERE state IN ('prepared','restoring')").fetchall():
+        cid,gen=int(r[0]),str(r[1]);marked=_chat_archive_active_generation(cid)==gen
+        if r[2]=="prepared":
+            if marked:db.execute("UPDATE deleted_chats SET state='ready' WHERE chat_id=? AND generation=?",(cid,gen))
+        elif not marked:
+            db.execute("UPDATE chat_restore_requests SET status='restored',decided_at=? WHERE chat_id=? AND generation=? AND status='pending'",(now_ts(),cid,gen))
+            db.execute("DELETE FROM deleted_chats WHERE chat_id=? AND generation=?",(cid,gen))
+        else:db.execute("UPDATE deleted_chats SET state='ready' WHERE chat_id=? AND generation=?",(cid,gen))
+
+def _purge_deleted_chats(now):
+    with _chat_archive_db() as db:
+        _chat_archive_reconcile(db)
+        rows=db.execute("SELECT chat_id,generation FROM deleted_chats WHERE purge_at<=?",(int(now),)).fetchall()
+        for r in rows:
+            db.execute("UPDATE chat_restore_requests SET status='expired',decided_at=? WHERE chat_id=? AND generation=? AND status='pending'",(int(now),r[0],r[1]))
+        db.execute("DELETE FROM deleted_chats WHERE purge_at<=?",(int(now),))
+        for r in rows:
+            db_exec("DELETE FROM bot_runtime_settings WHERE key=? AND value=?",(_chat_archive_marker(r[0]),r[1]),commit=True)
+        db.execute("DELETE FROM chat_restore_requests WHERE created_at<=? AND status<>'pending'",(int(now)-30*86400,))
+
+def _chat_snapshot_rows(cid):
+    ids={int(cid)}
+    for r in conn.execute("SELECT old_id FROM recovery_links WHERE new_id=? AND old_id<0",(cid,)):ids.add(int(r[0]))
+    ids=sorted(ids);marks=','.join('?'*len(ids));doc={}
+    for table,cols in _CHAT_ARCHIVE_TABLES.items():
+        where=' OR '.join(f"{col} IN ({marks})" for col in cols)
+        doc[table]=[dict(r) for r in conn.execute(f'SELECT * FROM "{table}" WHERE '+where,ids*len(cols))]
+
+    for table,col in (("users","notify_chat_id"),("corps","created_chat_id"),("user_activity_seen","last_chat_id"),
+                      ("post_publication_settings","screen_chat_id"),("post_update_drafts","menu_chat_id")):
+        pk={'users':'user_id','corps':'corp_id','user_activity_seen':'user_id','post_publication_settings':'user_id','post_update_drafts':'user_id'}[table]
+        doc[table]=[dict(r) for r in conn.execute(f'SELECT {pk},{col} FROM "{table}" WHERE {col} IN ({marks})',ids)]
+    keys=[prefix+str(i) for prefix in _CHAT_SETTING_PREFIXES for i in ids]
+    doc['bot_runtime_settings']=[dict(r) for r in conn.execute('SELECT * FROM bot_runtime_settings WHERE key IN ('+','.join('?'*len(keys))+')',keys)]
+    dids=[r['duel_id'] for r in doc['duels']];iids=[r['invite_id'] for r in doc['duel_invites']]
+    if dids:
+        for r in conn.execute('SELECT * FROM duel_bets WHERE duel_id IN ('+','.join('?'*len(dids))+')',dids):
+            if not any(x['bet_id']==r['bet_id'] for x in doc['duel_bets']):doc['duel_bets'].append(dict(r))
+    doc['duel_dm_views']=[]
+    for kind,refs in (('duel',dids),('invite',iids)):
+        if refs:doc['duel_dm_views'] += [dict(r) for r in conn.execute('SELECT * FROM duel_dm_views WHERE kind=? AND ref_id IN ('+','.join('?'*len(refs))+')',[kind]+refs)]
+    doc['_ids']=ids
+    return doc
+
+def _chat_archive_delete_rows(cid,doc,gen):
+    ids=doc['_ids'];marks=','.join('?'*len(ids));now=int(now_ts())
+
+    def refund(uid,amount):
+        amount=int(amount or 0)
+        if amount<=0:return
+        if conn.execute("UPDATE labs SET all_bio_mater=COALESCE(all_bio_mater,0)+? WHERE user_id=? AND COALESCE(all_bio_mater,0)<=?",(amount,uid,9223372036854775807-amount)).rowcount!=1:
+            raise RuntimeError("Не удалось безопасно вернуть ставку дуэли")
+
+    for r in doc['duels']:
+        if r['status']=='active':
+            refund(r['challenger_id'],r['stake_amount']);refund(r['target_id'],r['stake_amount'])
+
+    for r in doc['duel_invites']:
+        if r['status'] in ('sending','pending') and not _duel_is_open_inline_invite(r):refund(r['challenger_id'],r['stake_amount'])
+
+    for r in doc['duel_dm_views']:
+        conn.execute("DELETE FROM duel_dm_views WHERE kind=? AND ref_id=? AND user_id=?",(r['kind'],r['ref_id'],r['user_id']))
+
+    for r in doc['duel_bets']:
+        conn.execute("DELETE FROM duel_bets WHERE bet_id=?",(r['bet_id'],))
+
+    for table,cols in _CHAT_ARCHIVE_TABLES.items():
+        where=' OR '.join(f"{col} IN ({marks})" for col in cols)
+        conn.execute(f'DELETE FROM "{table}" WHERE '+where,ids*len(cols))
+
+    for table,field,extra in (("users","notify_chat_id",",notify_off=0"),("corps","created_chat_id",""),
+      ("user_activity_seen","last_chat_id",""),("post_publication_settings","screen_chat_id",",screen_message_id=0"),
+      ("post_update_drafts","menu_chat_id",",menu_message_id=0")):
+        conn.execute(f'UPDATE "{table}" SET {field}=0{extra} WHERE {field} IN ({marks})',ids)
+
+    for r in doc['bot_runtime_settings']:conn.execute('DELETE FROM bot_runtime_settings WHERE key=?',(r['key'],))
+    conn.execute("INSERT INTO bot_runtime_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(_chat_archive_marker(cid),gen))
+
+def _delete_known_chat(message,cid):
+    with DB_LOCK:
+        row=db_one("SELECT * FROM bot_group_chats WHERE chat_id=? AND chat_type IN ('group','supergroup','channel')",(cid,))
+        if not row:
+            return False,"📑 Известный чат или канал с таким ID не найден."
+
+        with _chat_archive_db() as db:
+            _chat_archive_reconcile(db)
+            if db.execute("SELECT 1 FROM deleted_chats WHERE chat_id=? AND state='ready' AND purge_at>?",(cid,now_ts())).fetchone():
+                return False,"📑 Уже есть резервная копия этого чата. Сначала восстановите её или дождитесь истечения срока хранения."
+        doc=_chat_snapshot_rows(cid)
+        gen=secrets.token_hex(12);now=int(now_ts());title=str(row['title'] or cid);ctype=str(row['chat_type'])
+
+        with _chat_archive_db() as db:
+            db.execute("INSERT OR REPLACE INTO deleted_chats VALUES(?,?,?,?,?,?,?,?,?)",(cid,title,ctype,int(row['owner_id'] or 0),now,now+_CHAT_ARCHIVE_DAYS*86400,gen,json.dumps(doc,ensure_ascii=False),"prepared"))
+        try:
+            if ctype!='channel' and row['is_active']:
+                kb=InlineKeyboardMarkup()
+                kb.row(_ikb("Добавить бота в чат",url=f"https://t.me/{BOT_USERNAME}?startgroup=1"))
+                kb.row(_ikb("📩 Отправить обращение",url=f"https://t.me/{BOT_USERNAME}?start=report"))
+                text=("⚠️ <u>В следствие технической ошибки</u> Мне необходимо покинуть действующий чат до окончания технической работы.\n\n"
+                      "Если у Вас возникнут вопросы или Вы хотите подробнее узнать про техническую ошибку, напишите в "
+                      +bot_feature_link("тех.поддержку",URL_SUPPORT_CHAT)+".\n• Бота можно добавить в чат повторно.")
+                try:bot.send_message(cid,text,parse_mode="HTML",disable_web_page_preview=True,reply_markup=kb)
+                except Exception:pass
+            try:
+                left=bot.leave_chat(cid)
+                if left is False:raise RuntimeError("Telegram не подтвердил выход")
+            except Exception:
+                try:status=str(bot.get_chat_member(cid,BOT_ID).status)
+                except Exception:status=""
+                if status not in ('left','kicked'):
+                    return False,"📑 Telegram не подтвердил выход. Данные не удалены, резервная копия подготовлена."
+            with conn:
+                conn.execute("BEGIN IMMEDIATE")
+                _chat_archive_delete_rows(cid,doc,gen)
+            with _chat_archive_db() as db:_chat_archive_reconcile(db)
+        except Exception as exc:
+            send_error_report("delete_known_chat",exc)
+            return False,"📑 Не удалось завершить удаление. Резервная копия сохранена; проверьте состояние чата."
+    return True,f"✅ Информация о {'канале' if ctype=='channel' else 'чате'} <b>{h(title)}</b> | <code>{cid}</code> удалена. Резервная копия хранится 30 дней."
+
+def _chat_restore_owner(uid,cid):
+    if is_bot_banned(uid) or _account_deleted(uid):return False
+    if not db_one("SELECT 1 FROM bot_group_chats WHERE chat_id=? AND is_active=1 AND chat_type IN ('group','supergroup','channel')",(cid,)):return False
+    try:
+        return bot.get_chat_member(cid,uid).status=='creator' and bot.get_chat_member(cid,BOT_ID).status in ('member','administrator','restricted')
+    except Exception:return False
+
+def _chat_restore_menu(uid):
+    with _chat_archive_db() as db:
+        _chat_archive_reconcile(db)
+        rows=db.execute("SELECT chat_id,title,generation FROM deleted_chats WHERE state='ready' AND purge_at>? ORDER BY deleted_at DESC",(now_ts(),)).fetchall()
+    kb=InlineKeyboardMarkup();count=0
+    for r in rows:
+        cid=int(r['chat_id'])
+        if _chat_archive_active_generation(cid)!=r['generation'] or not _chat_restore_owner(uid,cid):continue
+        kb.row(_ikb(bot_name_clip(r['title'],40),callback_data=f"CHR:s:{uid}:{cid}",style="primary"));count+=1
+    kb.row(_ikb("❰ К обращениям",callback_data=f"CHR:m:{uid}"))
+    return ("Выберите ранее удалённый чат или канал для восстановления." if count else "📑 Нет доступных копий. Сначала добавьте бота обратно в тот же чат или канал."),kb
+
+def _chat_restore_submit(uid,cid,generation,description,media_items):
+    if not description.strip():return False,"Сначала отправьте текст описания проблемы."
+    if not _chat_restore_owner(uid,cid):return False,"📑 Вы не являетесь текущим владельцем доступного чата."
+    team=_recovery_team(uid,{})
+    if not team:return False,"📑 Сейчас нет доступных старших агентов или разработчика."
+    with _chat_archive_db() as db:
+        _chat_archive_reconcile(db)
+        r=db.execute("SELECT * FROM deleted_chats WHERE chat_id=? AND generation=? AND state='ready' AND purge_at>?",(cid,generation,now_ts())).fetchone()
+        if not r or _chat_archive_active_generation(cid)!=r['generation']:return False,"📑 Резервная копия недоступна."
+        old=db.execute("SELECT request_id,status FROM chat_restore_requests WHERE chat_id=? AND generation=?",(cid,r['generation'])).fetchone()
+        if old and old['status']=='pending':return False,"📑 Обращение уже рассматривается."
+        if old and old['status']=='denied':return False,"📑 В восстановлении отказано."
+        if old:return False,"📑 Обращение уже закрыто."
+        rid=db.execute("INSERT INTO chat_restore_requests(chat_id,generation,owner_id,created_at) VALUES(?,?,?,?)",(cid,r['generation'],uid,now_ts())).lastrowid
+        title=r['title']
+    kb=InlineKeyboardMarkup();kb.row(_ikb("Восстановить",callback_data=f"CHR:a:{rid}",style="success"),_ikb("Отказать",callback_data=f"CHR:d:{rid}",style="danger"))
+    header=(f"📩 <b>Восстановление чата</b>\nОбращение №{rid}\nЧат: <b>{h(title)}</b> | <code>{cid}</code>\nВладелец: {_user_display_from_any(uid)}")
+    header=_report_text_for_user(uid,header)
+    chunks=_post_html_split_by_visible_limit(h(description),3000)
+    sent=False
+    for agent in team:
+        try:
+            if media_items and not _report_send_media_group_to_chat(agent,media_items,caption=f"Обращение №{rid}"):
+                continue
+            for index,part in enumerate(chunks):
+                bot.send_message(agent,header+f"\nОписание проблемы:\n<i>{part}</i>",reply_markup=kb if index==len(chunks)-1 else None,parse_mode="HTML",disable_web_page_preview=True)
+            sent=True
+        except Exception:pass
+    if not sent:
+        with _chat_archive_db() as db:db.execute("DELETE FROM chat_restore_requests WHERE request_id=? AND status='pending'",(rid,))
+        return False,"📑 Не удалось доставить обращение. Попробуйте позже."
+    return True,f"✅ Обращение №{rid} отправлено на рассмотрение."
+
+def _restore_chat_rows(cid,doc,gen):
+    for table in _CHAT_ARCHIVE_RESTORE:
+        allowed={r[1] for r in conn.execute(f'PRAGMA table_info("{table}")')}
+        for item in doc.get(table,[]):
+            item=dict(item)
+            if table=='bot_group_chats' and int(item['chat_id'])==cid:continue
+            if table=='bot_group_chats':item['is_active']=0
+            if table=='duels' and item['status']=='active':item.update(status='cancelled',ended_at=now_ts(),next_action_until=0)
+            if table=='duel_invites' and item['status'] in ('sending','pending'):item['status']='cancelled'
+            if table=='duel_bets' and item['status']=='active':item['status']='refunded'
+            if table=='quick_keyboard_chat_state':item.update(message_chat_id=0,message_id=0)
+            cols=[k for k in item if k in allowed]
+            if cols:conn.execute(f'INSERT OR IGNORE INTO "{table}"('+','.join('"'+k+'"' for k in cols)+') VALUES('+','.join('?'*len(cols))+')',[item[k] for k in cols])
+    for item in doc.get('bot_runtime_settings',[]):
+        if item['key'] in (_CHAT_SETTING_PREFIXES[i]+str(v) for i in range(len(_CHAT_SETTING_PREFIXES)) for v in doc['_ids']):
+            conn.execute('INSERT OR IGNORE INTO bot_runtime_settings VALUES (?,?)',(item['key'],item['value']))
+    for item in doc.get('corps',[]):conn.execute('UPDATE corps SET created_chat_id=? WHERE corp_id=? AND created_chat_id=0',(item['created_chat_id'],item['corp_id']))
+    conn.execute('DELETE FROM bot_runtime_settings WHERE key=? AND value=?',(_chat_archive_marker(cid),gen))
+
+def _chat_restore_decide(rid,agent,approve):
+    if not _recovery_staff(agent):return False,"Недостаточно прав.",0
+    with DB_LOCK:
+        with _chat_archive_db() as db:
+            _chat_archive_reconcile(db)
+            q=db.execute("SELECT * FROM chat_restore_requests WHERE request_id=? AND status='pending'",(rid,)).fetchone()
+            if not q:return False,"Обращение уже закрыто или истекло.",0
+            cid,uid,gen=int(q['chat_id']),int(q['owner_id']),str(q['generation'])
+            if uid==agent:return False,"Нельзя рассматривать собственное обращение.",0
+            r=db.execute("SELECT * FROM deleted_chats WHERE chat_id=? AND generation=? AND state='ready' AND purge_at>?",(cid,gen,now_ts())).fetchone()
+            if not r or _chat_archive_active_generation(cid)!=gen:return False,"Копия недоступна.",0
+            if not approve:
+                db.execute("UPDATE chat_restore_requests SET status='denied',reviewer=?,decided_at=? WHERE request_id=?",(agent,now_ts(),rid))
+                return True,"В восстановлении отказано.",uid
+            if not _chat_restore_owner(uid,cid):return False,"Владелец или доступность чата изменились.",0
+            doc=json.loads(r['snapshot_json']);db.execute("UPDATE deleted_chats SET state='restoring' WHERE chat_id=?",(cid,))
+            db.execute("UPDATE chat_restore_requests SET reviewer=? WHERE request_id=?",(agent,rid))
+        try:
+            with conn:
+                conn.execute("BEGIN IMMEDIATE");_restore_chat_rows(cid,doc,gen)
+        except Exception:
+            with _chat_archive_db() as db:_chat_archive_reconcile(db)
+            raise
+        with _chat_archive_db() as db:_chat_archive_reconcile(db)
+        return True,"✅ Данные чата восстановлены.",uid
+
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("CHR:"))
+def cb_chat_restore(cq):
+    try:
+        uid=int(cq.from_user.id);parts=(cq.data or '').split(':');action=parts[1]
+        if not cq.message or cq.message.chat.type!='private' or int(cq.message.chat.id)!=uid:
+            bot.answer_callback_query(cq.id,"Откройте личные сообщения бота.",show_alert=True);return
+
+        if action in ('m','s'):
+            if len(parts)!=(4 if action=='s' else 3) or int(parts[2])!=uid or is_bot_banned(uid) or _account_deleted(uid):
+                bot.answer_callback_query(cq.id,"Кнопка недоступна.",show_alert=True);return
+            if action=='m':
+                limited_edit_message_text(text=_report_text_for_user(uid,"Выберите категорию запроса:"),chat_id=uid,msg_id=cq.message.message_id,reply_markup=kb_report_menu(uid),parse_mode="HTML",disable_web_page_preview=True)
+                bot.answer_callback_query(cq.id);return
+
+            cid=int(parts[3])
+            with _REPORT_SEND_LOCKS[uid % len(_REPORT_SEND_LOCKS)]:
+                if not _chat_restore_owner(uid,cid):
+                    bot.answer_callback_query(cq.id,"📑 Вы не являетесь текущим владельцем доступного чата.",show_alert=True);return
+                with _chat_archive_db() as db:
+                    _chat_archive_reconcile(db)
+                    r=db.execute("SELECT title,generation FROM deleted_chats WHERE chat_id=? AND state='ready' AND purge_at>?",(cid,now_ts())).fetchone()
+                    if not r or _chat_archive_active_generation(cid)!=r['generation']:
+                        bot.answer_callback_query(cq.id,"📑 Резервная копия недоступна.",show_alert=True);return
+                    old=db.execute("SELECT status FROM chat_restore_requests WHERE chat_id=? AND generation=?",(cid,r['generation'])).fetchone()
+                    if old:
+                        notice={"pending":"📑 Обращение уже рассматривается.","denied":"📑 В восстановлении отказано."}.get(old['status'],"📑 Обращение уже закрыто.")
+                        bot.answer_callback_query(cq.id,notice,show_alert=True);return
+                category=f"CHATRESTORE:{cid}:{r['generation']}"
+
+                if report_get_state(uid)==("await_content",category):
+                    bot.answer_callback_query(cq.id,"Чат уже выбран.");return
+                report_draft_clear(uid)
+                report_set_state(uid,category,"await_content")
+                try:
+                    bot.send_message(uid,_report_prompt(uid,"CHATRESTORE",chat_title=r['title'],chat_id=cid),reply_markup=kb_report_cancel(category),parse_mode="HTML",disable_web_page_preview=True)
+                except Exception:
+                    report_clear_state(uid)
+                    bot.answer_callback_query(cq.id,"Не удалось отправить инструкцию в личные сообщения.",show_alert=True);return
+                limited_edit_message_text(text=_report_text_for_user(uid,"Категория выбрана. Инструкция отправлена отдельным сообщением."),chat_id=uid,msg_id=cq.message.message_id,parse_mode="HTML",reply_markup=None,disable_web_page_preview=True)
+                bot.answer_callback_query(cq.id);return
+
+        if action in ('a','d') and len(parts)==3:
+            ok,msg,target=_chat_restore_decide(int(parts[2]),uid,action=='a')
+            bot.answer_callback_query(cq.id,msg,show_alert=True)
+            if ok:
+                limited_edit_message_text(text=msg,chat_id=uid,msg_id=cq.message.message_id,reply_markup=None)
+                try:bot.send_message(target,msg)
+                except Exception:pass
+            return
+        bot.answer_callback_query(cq.id)
+
+    except Exception as exc:
+        send_error_report("cb_chat_restore",exc)
+        try:bot.answer_callback_query(cq.id,"Не удалось выполнить действие.",show_alert=True)
+        except Exception:pass
+
+# ==== Команда удаления ====
 def handle_delete_user_db_command(message, parsed: "Parsed"):
     uid = int(message.from_user.id)
     upsert_user(message.from_user)
@@ -14760,12 +15133,23 @@ def handle_delete_user_db_command(message, parsed: "Parsed"):
         bot.reply_to(message, _command_hint_text('Эта команда доступна только агентам техподдержки', always_show=True))
         return
 
+    match=re.fullmatch(r"(?:id)?(-[1-9][0-9]{0,18})",str(parsed.args or "").strip(),re.I)
+    if match:
+        cid=int(match[1])
+        if cid < -9223372036854775808:
+            bot.reply_to(message,"📑 Некорректный ID чата.");return
+        ok,text=_delete_known_chat(message,cid)
+        if int(message.chat.id)==cid and ok:
+            try:bot.send_message(int(message.from_user.id),text,parse_mode="HTML",disable_web_page_preview=True)
+            except Exception:pass
+        else:bot.reply_to(message,text,parse_mode="HTML",disable_web_page_preview=True)
+        return
     target_id, target_user_obj = resolve_admin_target_from_reply_or_args(message, parsed)
     if target_id and db_one("SELECT 1 FROM recovery_links WHERE old_id=? AND old_id>0", (target_id,)):
         bot.reply_to(message, "Этот ID уже перенесён. Укажите действующий ID игрока.")
         return
     if target_id is None:
-        bot.reply_to(message, _command_hint_text('Используйте формат: /delete [ссылка/uid/@username] или reply на пользователя/бота', always_show=True))
+        bot.reply_to(message, _command_hint_text('Используйте формат: /delete [ссылка/uid/@username/chat_id/channel_id] или reply на пользователя/бота', always_show=True))
         return
 
     if target_user_obj is not None:
@@ -14942,6 +15326,15 @@ def set_main_game_enabled(user_id: int, enabled: int):
         commit=True
     )
 
+# ==== СТАТИСТИКА =====
+_BW_TOP_COMMANDS = frozenset({
+    "top_users", "top_users_chat", "top_diseases", "top_diseases_chat",
+    "top_corps", "top_corps_chat",
+})
+_BW_RP_SETTINGS = frozenset({"rp_stats_settings", "rp_stats_settings_on", "rp_stats_settings_off"})
+_BW_STAT_COMMANDS = _BW_TOP_COMMANDS | _BW_RP_SETTINGS | {"message_stats", "duel_stats", "rp_stats"}
+_BW_DUEL_STATS_NAMES = ("дуэли", "дуэли стата", "дуэль стата", "дуэли стат", "дуэль стат")
+
 MAIN_GAME_COMMANDS = frozenset({
     # Основные игровые действия
     "infect",
@@ -14955,12 +15348,7 @@ MAIN_GAME_COMMANDS = frozenset({
     "buy_vaccine",
 
     # Топы и игровая статистика
-    "top_users",
-    "top_users_chat",
-    "top_diseases",
-    "top_diseases_chat",
-    "top_corps",
-    "top_corps_chat",
+    *_BW_TOP_COMMANDS,
 
     # Корпорации
     "corp_create",
@@ -15197,7 +15585,7 @@ def set_user_gender(user_id: int, gender: str, title: str = ""):
 
 def gender_label(user_id: int, *, full=False) -> str:
     row = db_one("SELECT gender, gender_title FROM users WHERE user_id=?", (int(user_id),))
-    if row and row["gender_title"]:
+    if row and row["gender_title"] and not _name_restricted(user_id,"gend"):
         return row["gender_title"]
     base = row["gender"] if row else "male"
     if full:
@@ -15206,14 +15594,14 @@ def gender_label(user_id: int, *, full=False) -> str:
 
 def _gender_options(uid):
     row = db_one("SELECT gender, gender_title, custom_genders, gender_order FROM users WHERE user_id=?", (uid,))
-    custom = json.loads(row["custom_genders"])
+    custom = {} if _name_restricted(uid,"gend") else json.loads(row["custom_genders"])
     options = {base: (base, "") for base in GENDER_NAMES}
     for key, (name, base) in custom.items():
         options["c:" + key] = (base, name)
     saved = json.loads(row["gender_order"])
     order = list(dict.fromkeys(k for k in saved if k in options))
     order.extend(k for k in options if k not in order)
-    current = "c:" + row["gender_title"].casefold() if row["gender_title"] else row["gender"]
+    current = "c:" + row["gender_title"].casefold() if row["gender_title"] and not _name_restricted(uid,"gend") else row["gender"]
     return custom, options, order, current
 
 def _choose_gender(uid, value, title=None, *, cycle=False):
@@ -15222,6 +15610,8 @@ def _choose_gender(uid, value, title=None, *, cycle=False):
         key = value.casefold()
         base = GENDER_ALIASES.get(key)
         if title is not None:
+            if _name_restricted(uid,"gend"):
+                raise ValueError("⛔ Возможность использовать кастомные гендерные названия ограничена. Обратитесь к агенту техподдержки.")
             if base is None or not title or len(title.split()) != 1:
                 raise ValueError("📑 На первой строке укажите базовый пол, на второй — одно название.")
             key = title.casefold()
@@ -15253,6 +15643,10 @@ def _choose_gender(uid, value, title=None, *, cycle=False):
 
 # гендерный словарь
 GENDER_TEXTS = {
+    # Новогодний переполох
+    "ny_received": {"male": "получил", "female": "получила", "neutral": "получило"},
+    "ny_owner": {"male": "Хозяин", "female": "Хозяйка", "neutral": "Владелец"},
+
     # словарь дуэлей
     "duel_hit": {
         "male": "попал",
@@ -15989,6 +16383,8 @@ def render_settings_text(user_id: int, current_chat_id: int = 0) -> str:
         and int(lab_row["la"] or 0) == 1
     )
     game_enabled = main_game_enabled(uid) == 1
+    with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+        ny=event.user_preferences(uid,active_only=True) if event is not None else None
 
     hb = int(lab_row["hb"] or 0) if lab_row else 0
     hl = int(lab_row["hl"] or 0) if lab_row else 0
@@ -16087,6 +16483,9 @@ def render_settings_text(user_id: int, current_chat_id: int = 0) -> str:
             f"🔬 Досье лаборатории: {lab_txt}"
         )
 
+    if ny is not None:
+        lines.append(f"🏬 Мастерская: {'🔒' if ny[1] else '🔓'}")
+
     lines.append(
         f"🗨️ РП-команды: "
         f"{'⭕' if rp_commands_enabled(uid) == 1 else '❌'}"
@@ -16103,6 +16502,8 @@ def render_settings_text(user_id: int, current_chat_id: int = 0) -> str:
 
     if current_chat_id in (0,uid):
         lines.extend(["","АВТОМАТИЗАЦИЯ:",*_bw_personal_lines(uid)])
+    if ny is not None:
+        lines.extend(["","ДОПОЛНЕНИЯ:",f"🎄 Новогодний переполох: {_bw_mark(ny[0])}"])
     lines.extend([
         "",
         "УВЕДОМЛЕНИЯ:",
@@ -16149,10 +16550,11 @@ def kb_settings(
 
     def add_private_navigation():
         if is_private_settings:
-            kb.row(
-                _ikb("⌨️ Клавиатура", callback_data=settings_action("QK"), style="primary"),
-                _ikb("📈 Рп стата", callback_data=settings_action("RPS"))
-            )
+            row = [_ikb_premium_lead("⌨️", "Клавиатура", callback_data=settings_action("QK"), style="primary")]
+            if _bw_feature_available("rp_stats_settings"):
+                row.append(_ikb_premium_lead("🎭", "Рп стата", callback_data=settings_action("RPS")))
+            kb.row(*row)
+
             if from_profile:
                 kb.add(_ikb("❰ К профилю", callback_data=f"PRF:{uid}:open"))
 
@@ -16169,6 +16571,8 @@ def kb_settings(
         and int(lab_row["la"] or 0) == 1
     )
     game_enabled = main_game_enabled(uid) == 1
+    with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+        ny=event.user_preferences(uid,active_only=True) if event is not None else None
 
     hb = int(lab_row["hb"] or 0) if lab_row else 0
     hl = int(lab_row["hl"] or 0) if lab_row else 0
@@ -16209,6 +16613,10 @@ def kb_settings(
             )
         )
 
+    if ny is not None:
+        privacy_buttons.append(_ikb("Открыть мастерскую" if ny[1] else "Скрыть мастерскую",
+                                    callback_data=settings_action("WSSHOW" if ny[1] else "WSHIDE"),
+                                    style="success" if ny[1] else "danger"))
     kb.row(*privacy_buttons)
 
     rp_en = rp_commands_enabled(uid)
@@ -16253,6 +16661,10 @@ def kb_settings(
     kb.row(*private_buttons)
     if is_private_settings:
         kb.row(*_bw_switch_row(uid, settings_action))
+
+    if ny is not None:
+        kb.row(_ikb_premium_icon_only("🎄",callback_data=settings_action("NYOFF" if ny[0] else "NYON"),
+                                     style="danger" if ny[0] else "success"))
 
     master_notify_on = (
         notifications_master_enabled(uid) == 1
@@ -17148,6 +17560,7 @@ def kb_report_menu(uid: int, *, appeal_only: bool = False) -> InlineKeyboardMark
     if _recovery_option(uid):
         kb.add(_ikb("Восстановить данные", style="success", callback_data=f"RCO:open:{uid}"))
     kb.add(_ikb("Восстановить лабораторию", callback_data=_report_cb(int(uid), "RESTORE"), style="primary"))
+    kb.add(_ikb("Восстановить чат", callback_data=_report_cb(int(uid),"CHATRESTORE"), style="primary"))
     kb.row(
         _ikb("Ошибка бота", callback_data=_report_cb(int(uid), "BUG"), style="primary"),
         _ikb("Жалоба на пользователя", callback_data=_report_cb(int(uid), "USER"), style="danger"),
@@ -17162,7 +17575,7 @@ def kb_report_menu(uid: int, *, appeal_only: bool = False) -> InlineKeyboardMark
     
     return kb
 
-def _report_prompt(uid: int, cat: str) -> str:
+def _report_prompt(uid: int, cat: str, *, chat_title: str = "", chat_id: int = 0) -> str:
     cat = str(cat or "").upper()
 
     if cat == "RECOVER":
@@ -17191,6 +17604,15 @@ def _report_prompt(uid: int, cat: str) -> str:
             "Отправьте текст жалобы отдельным сообщением, согласно форме:\n"
             "・ 1-я строка — @username нарушителя\n"
             "・ со 2-й строки — описание проблемы\n\n"
+            f"После этого можно добавить до {REPORT_MAX_MEDIA} фото или видео отдельными сообщениями.\n"
+            f"Когда всё будет готово, нажмите «{REPORT_SUBMIT_TEXT}»."
+        )
+        return _report_text_for_user(int(uid), text)
+
+    if cat == "CHATRESTORE":
+        text = (
+            f"Чат: <b>{h(chat_title)}</b> | <code>{int(chat_id)}</code>\n\n"
+            "Отправьте текст запроса на восстановление чата.\n"
             f"После этого можно добавить до {REPORT_MAX_MEDIA} фото или видео отдельными сообщениями.\n"
             f"Когда всё будет готово, нажмите «{REPORT_SUBMIT_TEXT}»."
         )
@@ -17584,7 +18006,7 @@ def _handle_report_content_message(message) -> bool:
         report_notice_user_id = int(answer_target_id)
 
     if message.content_type == "text":
-        low = str(raw or "").strip().casefold()
+        low = str(raw or "").strip().casefold() if _bw_forward_allowed(message) else ""
 
         if low == cancel_label.casefold():
             if cat == "RECOVER":
@@ -17636,6 +18058,17 @@ def _handle_report_content_message(message) -> bool:
                     parse_mode="HTML",
                     disable_web_page_preview=True
                 )
+                return True
+
+            if cat.startswith("CHATRESTORE:"):
+                with _REPORT_SEND_LOCKS[uid % len(_REPORT_SEND_LOCKS)]:
+                    if report_get_state(uid) != ("await_content",cat):
+                        return True
+                    _,cid,generation=cat.split(":",2)
+                    ok,result=_chat_restore_submit(uid,int(cid),generation,draft_text,media_items)
+                    if ok:
+                        report_clear_state(uid)
+                    bot.reply_to(message,_report_text_for_user(uid,result),parse_mode="HTML",disable_web_page_preview=True,reply_markup=report_reply_remove_markup() if ok else kb_report_cancel(cat))
                 return True
 
             if cat == "RECOVER":
@@ -18528,6 +18961,7 @@ def install_activity_tracking_hook():
 
 # chat member
 def remember_chat_member(chat_id: int, tg_user, *, activity: bool = True):
+    if _chat_archived_absent(chat_id):return
     if db_one("SELECT 1 FROM recovery_links WHERE old_id=?", (int(tg_user.id),)):
         return
     upsert_user(tg_user, touch_seen=bool(activity))
@@ -18745,6 +19179,11 @@ def _recovery_group_match(chat, *, force=False):
     return _recovery_move_chat(old, cid, owner=owner, title=title)
 
 def remember_bot_group_chat(chat_id: int, title: str = "", chat_type: str = "group", is_active: int = 1, owner_id: int = 0):
+    if _chat_archived_absent(chat_id):
+        if not is_active:return
+        try:
+            if bot.get_chat_member(int(chat_id),BOT_ID).status not in ("member","administrator","restricted"):return
+        except Exception:return
     if chat_id < 0 and db_one("SELECT 1 FROM recovery_links WHERE old_id=?", (chat_id,)):
         return
     db_exec(
@@ -18904,7 +19343,7 @@ def post_channel_set(user_id: int, channel_id: int):
 def post_channel_clear(user_id: int):
     db_exec("DELETE FROM post_channel_prefs WHERE user_id=?", (int(user_id),), commit=True)
 
-# КАНАЛ-МЕНЕДЖЕРЫ: назначение и проверка действующих прав.
+# ===== КАНАЛ-МЕНЕДЖЕРЫ =====
 def channel_manager_info(user_id: int, *, assigning: bool = False) -> dict:
     uid=int(user_id)
     cid=int(post_channel_get(get_current_creator_id()))
@@ -18937,7 +19376,6 @@ def channel_manager_info(user_id: int, *, assigning: bool = False) -> dict:
             out["reason"]="📑 Канал или назначение изменились. Повторите действие."
             return out
         if not assigning and role and int(role["channel_id"])!=cid:
-            # При смене канала сохраняем назначение только его администраторам.
             db_exec("UPDATE channel_managers SET enabled=?,channel_id=?,updated_at=? WHERE user_id=?",
                     (int(admin),cid,int(now_ts()),uid),commit=True)
         if not admin:
@@ -19391,9 +19829,12 @@ def _post_promo_new(*, manual=False):
                 bonuses=[] if manual else _promo_make_random_bonuses(),
                 template_id=0, screen="edit" if manual else "main", field="", page=1, message_id=0)
 
-def _post_promo_options():
+def _post_promo_options(data=None):
+    kinds = ["res", "mat", "points"]
+    if _promo_season_active() or any(b["kind"] in ("holly", "parts") for b in (data or {}).get("bonuses", [])):
+        kinds.extend(("holly", "parts"))
     return ([dict(kind="skill", ref_code=code, amount=0) for code in SKILLS]
-            + [dict(kind=kind, ref_code="", amount=0) for kind in ("res", "mat", "points")])
+            + [dict(kind=kind, ref_code="", amount=0) for kind in kinds])
 
 def _post_promo_screen(uid, data, *, chat_id, cq=None):
 
@@ -19414,7 +19855,7 @@ def _post_promo_screen(uid, data, *, chat_id, cq=None):
         lines.append("Срок: " + h(str(data["term"])))
 
     lines.append("Награды:")
-    options = _post_promo_options()
+    options = _post_promo_options(data)
 
     if data["screen"] == "edit":
         amounts = {(b["kind"], b.get("ref_code", "")): int(b["amount"]) for b in data["bonuses"]}
@@ -19469,7 +19910,7 @@ def _post_promo_screen(uid, data, *, chat_id, cq=None):
         buttons=[]
         for i, option in enumerate(options,1):
             emoji = (SKILLS[option["ref_code"]]["emoji"] if option["kind"]=="skill"
-                     else {"res":"🧬","mat":"💊","points":"🔹"}[option["kind"]])
+                     else {"res":"🧬","mat":"💊","points":"🔹","holly":"☘️","parts":"🧩"}[option["kind"]])
             buttons.append(_ikb_premium_counter(
                 emoji,str(i),callback_data=f"PPE:{int(uid)}:reward_{i}",
                 style="success" if data["field"]==f"reward_{i}" else None))
@@ -19580,7 +20021,15 @@ def _post_promo_input(message, parsed=None):
                 bot.reply_to(message,"📑 Введите целое неотрицательное число не больше 9223372036854775807.")
                 return True
             index=int(field.split("_")[1])-1
-            option=_post_promo_options()[index]
+            options=_post_promo_options(data)
+            if not 0<=index<len(options):
+                data["field"]=""
+                _post_promo_screen(uid,data,chat_id=uid)
+                return True
+            option=options[index]
+            if option["kind"] in ("holly","parts") and int(raw) and not _promo_season_active():
+                bot.reply_to(message,_RequiredCommandNotice("📑 Сезонные награды можно добавлять только во время активного новогоднего события."))
+                return True
             data["bonuses"]=[b for b in data["bonuses"] if (b["kind"],b.get("ref_code",""))!=(option["kind"],option["ref_code"])]
             if int(raw):data["bonuses"].append(dict(option,amount=int(raw)))
             data.update(field="",screen="edit")
@@ -19634,7 +20083,6 @@ def cb_post_promo_editor(cq):
             else:
                 _post_start_common_draft_message(uid,uid,_post_channel_selected_row(uid),POST_KIND_OTHER,
                                                   message_id=cq.message.message_id)
-            # Это сообщение теперь принадлежит экрану подготовки, не панели промокода.
             data["message_id"]=0
             _post_promo_state(uid,data)
             bot.answer_callback_query(cq.id);return
@@ -19658,7 +20106,7 @@ def cb_post_promo_editor(cq):
         elif action=="type":
             data["is_permanent"]=1-int(data["is_permanent"])
         elif action in ("name","term") or action.startswith("reward_"):
-            if action.startswith("reward_") and not 1<=int(action.split("_")[1])<=len(_post_promo_options()):
+            if action.startswith("reward_") and not 1<=int(action.split("_")[1])<=len(_post_promo_options(data)):
                 bot.answer_callback_query(cq.id);return
             data["field"]=action
             reply=ReplyKeyboardMarkup(resize_keyboard=True)
@@ -22327,6 +22775,12 @@ def _post_remove_reply_keyboard_pm(user_id: int):
         pass
 
 def _post_promo_random_text() -> str:
+    if _promo_season_active():
+        return random.choice([
+            "в честь Новогоднего настроения!",
+            "из мешка Санты хорошим биологческим угрозам :3",
+            "\"Хо-Хо-Хо! Счастливого праздника!\"",
+        ])
     defaults = [
         "в честь выхода обновления.",
     ]
@@ -22499,6 +22953,14 @@ def _promo_bonus_to_text(b) -> str:
     if kind == "mat":
         word = _ru_form(amount, "био-материал", "био-материала", "био-материалов")
         return f"💊 +{amount} {word}"
+
+    if kind == "holly":
+        word = _ru_form(amount, "падуб", "падуба", "падубов")
+        return f"☘️ +{amount} {word}"
+
+    if kind == "parts":
+        word = _ru_form(amount, "деталь", "детали", "деталей")
+        return f"🧩 +{amount} {word}"
 
     return ""
 
@@ -23978,7 +24440,7 @@ def _handle_post_update_version_message(message, raw_plain: str) -> bool:
         )
         return True
 
-    low = str(raw_plain or "").strip().casefold()
+    low = str(raw_plain or "").strip().casefold() if _bw_forward_allowed(message) else ""
 
     if low == str(POST_CANCEL_TEXT).casefold():
         post_state_clear(uid)
@@ -24065,7 +24527,7 @@ def _handle_post_update_content_message(message) -> bool:
         raw_plain = (getattr(message, "caption", None) or "").strip()
 
     if message.content_type == "text":
-        low = str(raw_plain or "").strip().casefold()
+        low = str(raw_plain or "").strip().casefold() if _bw_forward_allowed(message) else "" if _bw_forward_allowed(message) else ""
 
         if low == str(POST_CANCEL_TEXT).casefold():
             post_state_clear(uid)
@@ -24232,7 +24694,7 @@ def _handle_post_content_message(message) -> bool:
 
     can_edit=is_creator(uid) if stage==POST_STAGE_AGENTS else _post_channel_actor_can_use(uid)
     if not can_edit:
-        if str(getattr(message,"text","") or "").strip().casefold()==POST_CANCEL_TEXT.casefold():
+        if _bw_forward_allowed(message) and str(getattr(message,"text","") or "").strip().casefold()==POST_CANCEL_TEXT.casefold():
             post_state_clear(uid)
             bot.reply_to(message,"📰 Подготовка поста отменена.",reply_markup=report_reply_remove_markup())
         else:
@@ -24258,7 +24720,7 @@ def _handle_post_content_message(message) -> bool:
         return _handle_post_update_content_message(message)
 
     if message.content_type == "text":
-        low = str(raw_plain or "").strip().casefold()
+        low = str(raw_plain or "").strip().casefold() if _bw_forward_allowed(message) else "" if _bw_forward_allowed(message) else ""
 
         if low == str(POST_CANCEL_TEXT).casefold():
             post_state_clear(uid)
@@ -24319,10 +24781,11 @@ def _handle_post_content_message(message) -> bool:
             )
             return True
 
-        handled_button_input, button_saved, button_notice = post_publication_buttons_accept_input(
+        handled_button_input, button_saved, button_notice = (post_publication_buttons_accept_input(
             uid,
             raw_plain
-        )
+        ) if _bw_forward_allowed(message) else (False, False, ""))
+
         if handled_button_input:
             if button_saved:
                 refresh_post_publication_buttons_screen(uid)
@@ -24335,10 +24798,11 @@ def _handle_post_content_message(message) -> bool:
             )
             return True
 
-        handled_hashtag_input, hashtag_saved, hashtag_notice = post_publication_hashtags_accept_input(
+        handled_hashtag_input, hashtag_saved, hashtag_notice = (post_publication_hashtags_accept_input(
             uid,
             raw_plain
-        )
+        ) if _bw_forward_allowed(message) else (False, False, ""))
+
         if handled_hashtag_input:
             if hashtag_saved:
                 refresh_post_publication_hashtags_screen(uid)
@@ -24571,13 +25035,16 @@ def _extract_prefixed_numeric_id(token: str) -> Optional[int]:
 
     return int(uid) if uid > 0 else None
 
-def _collect_target_tokens_from_text(text: str) -> list[str]:
+def _collect_target_tokens_from_text(text: str, *, with_spans=False):
     s = str(text or "")
     out: list[str] = []
     seen = set()
+    spans = []
 
-    def _add(tok: str):
+    def _add(tok: str, span=None):
         tok = (tok or "").strip()
+        if with_spans and tok and span is not None:
+            spans.append((tok,*span))
         if tok and tok not in seen:
             seen.add(tok)
             out.append(tok)
@@ -24587,21 +25054,21 @@ def _collect_target_tokens_from_text(text: str) -> list[str]:
         _add(pure)
 
     for m in re.finditer(r"tg://openmessage\?user_id=\d+", s, flags=re.IGNORECASE):
-        _add(m.group(0))
+        _add(m.group(0),m.span())
 
     for m in re.finditer(r"tg://user\?id=\d+", s, flags=re.IGNORECASE):
-        _add(m.group(0))
+        _add(m.group(0),m.span())
 
     for m in re.finditer(r"(?:https?://)?(?:t\.me|telegram\.me)/([A-Za-z0-9_]{3,64})/?", s, flags=re.IGNORECASE):
-        _add("@" + m.group(1))
+        _add("@" + m.group(1),m.span())
 
     for m in re.finditer(r"(?<![\w/])@([A-Za-z0-9_]{3,64})", s):
-        _add("@" + m.group(1))
+        _add("@" + m.group(1),m.span())
 
     for m in re.finditer(r"(?i)(?<![\w/])(id\d{1,20})(?!\w)", s):
-        _add(m.group(1))
+        _add(m.group(1),m.span())
 
-    return out
+    return spans if with_spans else out
 
 def _resolve_single_target_from_text(text: str, resolver) -> Optional[int]:
     resolved: list[int] = []
@@ -24720,7 +25187,12 @@ def _pick_reply_target_id(message, *, exclude_user_ids=None, token_resolver=None
     return int(random.choice(ids))
 
 # РЕЗОЛВЕРЫ
-def resolve_target_from_reply_or_args(message, parsed: Optional["Parsed"], *, direct_only: bool = False):
+def resolve_target_from_reply_or_args(
+        message, parsed: Optional["Parsed"], *, 
+        direct_only: bool = False, 
+        known_only: bool = False, 
+        bot_fallback: bool = False
+    ):
     """
     Возвращает (target_id, target_user_obj_or_None).
 
@@ -24734,6 +25206,7 @@ def resolve_target_from_reply_or_args(message, parsed: Optional["Parsed"], *, di
          но только если это не бот и не сам вызывающий.
     При args — поддерживает один целевой uid, @username или ссылку даже внутри текста args.
     direct_only выбирает явную цель или автора сообщения, на которое ответили.
+    known_only использует поиск уже известных пользователей без создания placeholder-записей.
     """
     args = (parsed.args or "").strip() if parsed else ""
     if direct_only:
@@ -24749,6 +25222,7 @@ def resolve_target_from_reply_or_args(message, parsed: Optional["Parsed"], *, di
         capture_user_context(message, author)
         return int(author.id), author
 
+    token_resolver = _resolve_known_infect_target if known_only else _strict_single_target_token
     actor_id = int(getattr(getattr(message, "from_user", None), "id", 0) or 0)
 
     if message.reply_to_message:
@@ -24762,13 +25236,17 @@ def resolve_target_from_reply_or_args(message, parsed: Optional["Parsed"], *, di
             capture_user_context(message, u)
             return int(u.id), u
 
-        tid = _pick_reply_target_id(message, exclude_user_ids={actor_id})
+        tid = _pick_reply_target_id(message, exclude_user_ids={actor_id}, token_resolver=token_resolver)
         if tid is not None:
             return int(tid), None
 
         if (u and int(getattr(u, "id", 0) or 0) == BOT_ID
-                and parsed and parsed.cmd in ("balance", "corp_send_res", "corp_send_mat")):
+                and parsed and parsed.cmd in ("balance", "corp_send_res", "corp_send_mat", "ny_send_holly", "ny_send_parts")):
             return BOT_ID, u
+
+        if (bot_fallback and not args and u and getattr(u, "is_bot", False)
+                and not is_channel_sender_message(message.reply_to_message)):
+            return int(u.id), u
 
         if (
             u
@@ -24779,7 +25257,7 @@ def resolve_target_from_reply_or_args(message, parsed: Optional["Parsed"], *, di
             return int(u.id), u
 
     if parsed and parsed.args:
-        tid = _resolve_single_target_from_text((parsed.args or "").strip(), _strict_single_target_token)
+        tid = _resolve_single_target_from_text((parsed.args or "").strip(), token_resolver)
         if tid is not None:
             return int(tid), None
 
@@ -25090,8 +25568,28 @@ def _group_short_alias_needs_prefix(message, parsed: "Parsed") -> bool:
         return _group_alias_any(low, ("коу",))
 
     # Калькуляторы 
-    if cmd in ("calc", "calc_upg", "calc_chance", "calc_exp", "calc_duel", "calc_buff"):
-        return _group_alias_any(low, ("к", "ку", "кпк", "кш", "кпц", "ко", "кдл", "кс", "кус"))
+    if cmd in (
+        "calc", 
+        "calc_upg", 
+        "calc_chance", 
+        "calc_exp",
+        "calc_duel", 
+        "calc_buff", 
+        "calc_gift", 
+        "calc_room"
+        ):
+        return _group_alias_any(low, (
+            "к", 
+            "ку", 
+            "кпк", 
+            "кш", 
+            "кпц", 
+            "ко", 
+            "кдл", 
+            "кс", 
+            "кус", 
+            "кп"
+        ))
 
     # Команда информации о патогене
     if cmd == "pathogen_info":
@@ -25146,8 +25644,10 @@ SIGNED_COMMANDS_ALLOWED = { # только команды, которые мог
     "labname_set", "labname_clear",
     "pathogenname_set", "pathogenname_clear",
     "chatname_set", "chatname_clear",
-    "name_lock_user", "name_lock_lab", "name_lock_pat", "name_lock_corp",
+    "name_lock_user", "name_lock_lab", "name_lock_pat", "name_lock_corp", "name_lock_gend", "name_lock_ws",
     "upgrade_preview", "upgrade_buy",
+    "ny_room_preview", "ny_room_buy", "ny_workshop_name_reset",
+    "ny_event_on", "ny_event_off", "ny_workshop_show", "ny_workshop_hide",
     "quick_keyboard", "quick_keyboard_enable", "quick_keyboard_disable",
 }
 
@@ -25167,11 +25667,11 @@ def _strip_command_bot_suffix(command_name: str) -> str:
 
 _BW_AUTO_COMMAND = re.compile(
     r"([/.]?)[ \t]*(?:(?:био|бот)[ \t]+)?([+-]?)[ \t]*"
-    r"(автоперевод|апр|фразы[ \t]+бота|фб|автоматизация|автобот|ам)",re.I
+    r"(автоперевод|апр|фразы(?:[ \t]+бота)?|фб|автоматизация|автобот|ам)",re.I
 )
 _BW_AUTO_NAMES = {
     "автоперевод":"layout_auto","апр":"layout_auto",
-    "фразы бота":"bot_phrases","фб":"bot_phrases",
+    "фразы":"bot_phrases","фразы бота":"bot_phrases","фб":"bot_phrases",
     "автоматизация":"automation","автобот":"automation","ам":"automation",
 }
 
@@ -25187,8 +25687,42 @@ _BW_SWITCHES = (
     ("layout_commands", "✏️", "Исправление команд", "commands", "LC"),
 )
 
+def _bw_new_year_file_present():
+    try:
+        root = Path(BASE_DIR) / "modules"
+        path = root / _BW_NEW_YEAR_MODULE
+        return (not root.is_symlink() and not path.is_symlink() and path.is_file()
+                and path.resolve().is_relative_to(root.resolve()) and os.access(path, os.R_OK))
+    except (OSError, RuntimeError):
+        return False
+
+def _bw_current_module(name):
+    with _BW_CALLS:
+        item = _BW_RUNNING.get(name)
+        if item and name not in _BW_DISABLED and sys.modules.get(item[0].__name__) is item[0]:
+            if name == _BW_NEW_YEAR_MODULE and not _bw_new_year_file_present():
+                return None
+            return item
+        return None
+
 def _bw_feature_available(feature):
-    return feature != "bot_phrases" or _BW_CHARACTER is not None
+    if feature in _BW_EVENT_CALC_COMMANDS:
+        return _bw_current_module(_BW_NEW_YEAR_MODULE) is not None
+    if feature in _BW_EVENT_GAME_COMMANDS:
+        current = _bw_current_module(_BW_NEW_YEAR_MODULE)
+        if not current:
+            return False
+        if feature=="ny_inventory":
+            return True
+        state=current[1].status()["state"]
+        return state in ("active","completed") if feature in _BW_EVENT_ARCHIVE_COMMANDS else state=="active"
+    if feature in _BW_STAT_COMMANDS:
+        return _bw_current_module("statistic.py") is not None
+    if feature == "bot_phrases":
+        return _bw_current_module("bot_character.py") is not None
+    if feature in ("quote_create", "quote_group"):
+        return _bw_current_module("quote_render.py") is not None
+    return True
 
 def _bw_personal_lines(cid):
     return [
@@ -25213,24 +25747,37 @@ def _bw_switch_row(cid, settings_action=None):
         ))
     return buttons
 
-def _bw_auto_allowed(message,cmd):
-    if not _bw_live_sender(message) or not _bw_feature_available(cmd):
+def _bw_auto_allowed(message, cmd, *, actor=None):
+    if not _bw_feature_available(cmd):
         return False
-    uid,cid = message.from_user.id,message.chat.id
-    if message.chat.type=="private":
-        return uid==cid and cmd!="automation"
-    return message.chat.type in ("group","supergroup") and _can_manage_chat_moderation(uid,cid)
+    if actor is None:
+        if not _bw_live_sender(message):
+            return False
+        actor = message.from_user
+    uid, cid = int(actor.id), int(message.chat.id)
+    if uid <= 0 or actor.is_bot or uid == BOT_ID or is_bot_banned(uid) or _account_deleted(uid):
+        return False
+    if message.chat.type == "private":
+        return uid == cid and cmd != "automation"
+    return message.chat.type in ("group", "supergroup") and _can_manage_chat_moderation(uid, cid)
 
-def _bw_set_auto(cid, cmd, enabled):
+_BW_PHRASE_REQUESTS = {}
+
+def _bw_set_auto(cid, cmd, enabled, *, confirmed=False):
     if cmd not in ("bot_phrases", "layout_auto", "layout_commands"):
         raise ValueError(cmd)
     if not _bw_feature_available(cmd):
         return
-    db_exec(
-        "INSERT INTO bot_runtime_settings(key,value) VALUES (?,?) "
-        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-        (f"{cmd}:{int(cid)}", str(int(bool(enabled)))), commit=True
-    )
+    if cmd == "bot_phrases" and enabled and not confirmed:
+        raise ValueError("Для включения фраз требуется подтверждение возраста")
+    with DB_LOCK:
+        db_exec(
+            "INSERT INTO bot_runtime_settings(key,value) VALUES (?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (f"{cmd}:{int(cid)}", str(int(bool(enabled)))), commit=True
+        )
+        if cmd == "bot_phrases":
+            _BW_PHRASE_REQUESTS.pop(int(cid), None)
 
 def _bw_automation_panel(chat):
     cid = int(chat.id)
@@ -25254,6 +25801,55 @@ def _bw_automation_panel(chat):
     kb.row(_ikb("Состояние Автоудаления", callback_data=f"BWA:{cid}:delete"))
     return text, kb
 
+# ==== Подтверждение возраста для фраз бота ====
+def _bw_phrase_panel(chat, uid, from_profile):
+    if chat.type == "private":
+        return (render_settings_text(uid, uid),
+                kb_settings(uid, uid, "private", from_profile=from_profile))
+    return _bw_automation_panel(chat)
+
+def _bw_ask_phrases(message, uid, *, edit=False, from_profile=False):
+    if not _bw_feature_available("bot_phrases"):
+        return
+    chat = message.chat
+    cid = int(chat.id)
+    with DB_LOCK:
+        requests = (None if _bw_switch(cid, "bot_phrases")
+                    else _BW_PHRASE_REQUESTS.setdefault(cid, {}))
+
+    if requests is None:
+        text, kb = _bw_phrase_panel(chat, uid, from_profile)
+    else:
+        age = ("вам исполнилось 18 лет" if chat.type == "private"
+               else "всем участникам этого чата исполнилось 18 лет")
+        text = ("Фразы бота могут содержать ненормативную лексику.\n\n"
+                f"Нажимая «Да, подтверждаю», вы подтверждаете, что {age}, "
+                "и соглашаетесь включить фразы бота.")
+        ref = os.urandom(8).hex()
+        kb = InlineKeyboardMarkup()
+        kb.row(_ikb("Да, подтверждаю", callback_data=f"BWF:y:{ref}"),
+               _ikb("Отмена", callback_data=f"BWF:n:{ref}"))
+
+    if edit:
+        mid = int(message.message_id)
+    else:
+        sent = bot.reply_to(message, text, parse_mode="HTML", reply_markup=kb,
+                            disable_web_page_preview=True, _no_pm_fallback=True)
+        if not sent or sent.chat.id != cid:
+            return
+        mid = int(sent.message_id)
+    if requests is not None:
+        with DB_LOCK:
+            # Если фразы уже переключили, старый словарь больше не связан с чатом.
+            if _BW_PHRASE_REQUESTS.get(cid) is not requests:
+                return
+            requests[mid] = (int(uid), ref, from_profile)
+            if len(requests) > 64:
+                requests.pop(next(iter(requests)))
+    if edit:
+        limited_edit_message_text(text=text, chat_id=cid, msg_id=mid, parse_mode="HTML",
+                                  reply_markup=kb, disable_web_page_preview=True)
+
 def _bw_auto_setting(message, parsed):
     if not _bw_live_sender(message) or not _bw_feature_available(parsed.cmd):
         return
@@ -25271,15 +25867,38 @@ def _bw_auto_setting(message, parsed):
     if sign not in ("+", "-"):
         return
     enabled = sign == "+"
+    if cmd == "bot_phrases" and enabled:
+        _bw_ask_phrases(message, message.from_user.id)
+        return
     _bw_set_auto(message.chat.id, cmd, enabled)
     where = "в личном чате" if message.chat.type == "private" else "в этом чате"
     if cmd == "bot_phrases":
-        state = "включена" if enabled else "выключена"
-        text = f"Реакция бота {where} {state}."
+        text = f"Реакция бота {where} выключена."
     else:
         state = "включён" if enabled else "выключен"
         text = f"Автоперевод {where} {state}."
     bot.reply_to(message, text)
+
+_BW_EVENT_ADMIN_COMMANDS = frozenset((
+    "module", "event_cof", "event_stat", "gift_test"
+))
+
+_BW_EVENT_GAME_COMMANDS = frozenset((
+    "ny_workshop", "ny_my_workshop",
+    "ny_event_on", "ny_event_off", "ny_workshop_show", "ny_workshop_hide", 
+    "ny_workshop_name", "ny_workshop_name_reset",
+    "ny_room_preview", "ny_room_buy",
+    "ny_farm", "ny_exchange", "ny_elf_order",
+    "ny_send_holly", "ny_send_parts", "ny_gift", "ny_krampus",
+    "ny_inventory", "ny_sell", "ny_merge", "ny_history",
+    "ny_santa_top", "ny_santa_top_chat",
+))
+
+_BW_EVENT_ARCHIVE_COMMANDS = frozenset((
+    "ny_inventory","ny_sell","ny_history"
+))
+
+_BW_EVENT_CALC_COMMANDS = frozenset(("calc_gift", "calc_room"))
 
 def parse_message_as_command(text: str, *, prefixed=False) -> Optional[Parsed]:
     if not text:
@@ -25288,6 +25907,145 @@ def parse_message_as_command(text: str, *, prefixed=False) -> Optional[Parsed]:
     raw_multiline = (text or "").strip()
     first_line_raw, _, _body_raw = raw_multiline.partition("\n")
     first_line = first_line_raw.strip()
+
+    name_match = re.fullmatch(r"([/.])?([+-])(gend|ws)_name(?:@([A-Za-z0-9_]+))?(?:[ \t]+(.*))?",first_line,re.I)
+    if name_match:
+        prefix,sign,kind,dest,args=name_match.groups()
+        if prefixed or (dest and (not prefix or dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold())):return None
+        return Parsed(raw_multiline,bool(prefix),prefix,"name_lock_"+kind.casefold(),(args or "").strip())
+
+    chat_delete_match = re.fullmatch(r"/delete(?:@([A-Za-z0-9_]+))?[ \t]+(?:id)?(-[1-9][0-9]{0,18})",first_line,re.I)
+    if chat_delete_match and not _body_raw.strip():
+        dest,chat_id=chat_delete_match.groups()
+        if prefixed or (dest and dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold()):return None
+        return Parsed(raw_multiline,True,"/","delete_user_db",chat_id)
+
+    modules_match = re.fullmatch(r"/modules(?:@([A-Za-z0-9_]+))?(?:[ \t]+(update))?",
+                                 raw_multiline, re.I | re.ASCII)
+    if modules_match:
+        dest, action = modules_match.groups()
+        if prefixed or (dest and dest.casefold() != str(BOT_USERNAME or "").lstrip("@").casefold()):
+            return None
+        return Parsed(raw_multiline, True, "/", "modules", (action or "").lower())
+
+    event_match = re.fullmatch(r"/(module|event_cof|event_stat|gift_test)(?:@([A-Za-z0-9_]+))?(?:[ \t]+([^\r\n]+))?",
+                               raw_multiline, re.I | re.ASCII)
+    if event_match:
+        name, dest, args = event_match.groups()
+        if name.casefold()=="gift_test" and args:
+            return None
+        if prefixed or (dest and dest.casefold() != str(BOT_USERNAME or "").lstrip("@").casefold()):
+            return None
+        return Parsed(raw_multiline, True, "/", name.casefold(), (args or "").strip())
+
+    workshop_prefix = first_line[0] if first_line.startswith(("/", ".")) else None
+    workshop_head = normalize(strip_bio_prefix(first_line[1:] if workshop_prefix else first_line))
+    seasonal_calc = _calc_new_year_request(workshop_head + ("\n" + _body_raw if _body_raw else ""))
+    if seasonal_calc is not None:
+        kind,args,_,_ = seasonal_calc
+        return Parsed(raw_multiline,bool(workshop_prefix),workshop_prefix,kind,args)
+    season_setting=re.fullmatch(r"([+-]) *(дополнение нг|мастерская)(?:@([A-Za-z0-9_]+))?",workshop_head,re.I)
+    if season_setting:
+        sign,setting,dest=season_setting.groups()
+        if _body_raw.strip() or (dest and (not workshop_prefix or dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold())):
+            return None
+        cmd=("ny_event_on" if sign=="+" else "ny_event_off") if setting.casefold()=="дополнение нг" else (
+             "ny_workshop_show" if sign=="+" else "ny_workshop_hide")
+        return Parsed(raw_multiline,bool(workshop_prefix),workshop_prefix,cmd,"")
+    santa_match=re.fullmatch(r"топ (?:сант|клаусов|морозов)(?:@([A-Za-z0-9_]+))?(?: +(чат|чата))?(?: +([0-9]+))?",workshop_head,re.I)
+    if santa_match:
+        dest,chat_scope,places=santa_match.groups()
+        if _body_raw.strip() or (dest and (not workshop_prefix or dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold())):
+            return None
+        return Parsed(raw_multiline,bool(workshop_prefix),workshop_prefix,
+                      "ny_santa_top_chat" if chat_scope else "ny_santa_top",places or "30")
+    inventory_match = re.fullmatch(r"(инвентарь|моя история|продать|объединить)(?:@([A-Za-z0-9_]+))?(?: +(.+))?",workshop_head,re.I)
+    if inventory_match:
+        verb,dest,args=inventory_match.groups()
+        cmd={"инвентарь":"ny_inventory","моя история":"ny_history","продать":"ny_sell","объединить":"ny_merge"}[verb.casefold()]
+        if (_body_raw.strip() or (cmd=="ny_history" and args)
+                or (dest and (not workshop_prefix or dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold()))):
+            return None
+        if cmd=="ny_sell" and _collect_target_tokens_from_text(args or "",with_spans=True):
+            return None  # Явная цель — РП, а не продажа игрового подарка.
+        return Parsed(raw_multiline,bool(workshop_prefix),workshop_prefix,cmd,(args or "").strip())
+
+    farm_match = re.fullmatch(r"ферма(?:@([A-Za-z0-9_]+))?", workshop_head, re.I)
+    if farm_match:
+        dest = farm_match.group(1)
+        if _body_raw.strip() or (dest and (not workshop_prefix or dest.casefold() != str(BOT_USERNAME or "").lstrip("@").casefold())):
+            return None
+        return Parsed(raw_multiline, bool(workshop_prefix), workshop_prefix, "ny_farm", "")
+
+    exchange_match = re.fullmatch(r"(купить|обмен)(?:@([A-Za-z0-9_]+))? +(падуб|детали) +([0-9]{1,19})",
+                                  workshop_head, re.I)
+    if exchange_match:
+        verb, dest, direction, amount = exchange_match.groups()
+        kind = {("купить", "падуб"): "B", ("обмен", "детали"): "P",
+                ("обмен", "падуб"): "H"}.get((verb.casefold(), direction.casefold()))
+        if kind is not None:
+            if _body_raw.strip() or (dest and (not workshop_prefix or dest.casefold() != str(BOT_USERNAME or "").lstrip("@").casefold())):
+                return None
+            return Parsed(raw_multiline, bool(workshop_prefix), workshop_prefix, "ny_exchange", f"{kind} {int(amount)}")
+
+    transfer_match = re.fullmatch(r"передать(?:@([A-Za-z0-9_]+))? +(падуб|п|детали|д) +([0-9]{1,19})(?: +(.+))?", workshop_head, re.I)
+    if transfer_match:
+        dest, currency, amount, target = transfer_match.groups()
+        if _body_raw.strip() or (dest and (not workshop_prefix or dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold())):
+            return None
+        cmd = "ny_send_holly" if currency.casefold() in ("падуб","п") else "ny_send_parts"
+        return Parsed(raw_multiline,bool(workshop_prefix),workshop_prefix,cmd,amount+(" "+target if target else ""))
+
+    gift_match = re.fullmatch(r"подарить(?:@([A-Za-z0-9_]+))?(?: +(.+))?",workshop_head,re.I)
+    if gift_match:
+        dest,args=gift_match.groups()
+        if dest and (not workshop_prefix or dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold()):
+            return None
+        return Parsed(raw_multiline,bool(workshop_prefix),workshop_prefix,"ny_gift",
+                      (args or "")+("\n"+_body_raw if _body_raw.strip() else ""))
+
+    krampus_match = re.fullmatch(r"(?:заказать|нанять) крампуса(?:@([A-Za-z0-9_]+))?(?: +(.+))?",workshop_head,re.I)
+    if krampus_match and not _body_raw.strip():
+        dest,args=krampus_match.groups()
+        if dest and (not workshop_prefix or dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold()):
+            return None
+        return Parsed(raw_multiline,bool(workshop_prefix),workshop_prefix,"ny_krampus",(args or ""))
+
+    elf_match = re.fullmatch(r"(нанять|вернуть)(?:@([A-Za-z0-9_]+))? +([0-9]{1,19})",workshop_head,re.I)
+    if elf_match:
+        verb,dest,amount=elf_match.groups()
+        if _body_raw.strip() or (dest and (not workshop_prefix or dest.casefold()!=str(BOT_USERNAME or "").lstrip("@").casefold())):
+            return None
+        kind="E" if verb.casefold()=="нанять" else "T"
+        return Parsed(raw_multiline,bool(workshop_prefix),workshop_prefix,"ny_elf_order",f"{kind} {int(amount)}")
+
+    room_match = re.fullmatch(r"(\+{1,2}) *(цех|склад|с\.?а\.?б\.?)(?:@([A-Za-z0-9_]+))?(?: +([1-3]))?",
+                              workshop_head, re.I)
+    if room_match:
+        sign, room, dest, count = room_match.groups()
+        if _body_raw.strip() or (dest and (not workshop_prefix or dest.casefold() != str(BOT_USERNAME or "").lstrip("@").casefold())):
+            return None
+        code = {"цех": "F", "склад": "W", "саб": "S"}[room.casefold().replace(".", "")]
+        return Parsed(raw_multiline, bool(workshop_prefix), workshop_prefix,
+                      "ny_room_buy" if sign == "++" else "ny_room_preview", f"{code} {count or '1'}")
+
+    workshop_name = re.fullmatch(r"название мастерской +(.+)", workshop_head, re.I)
+    if workshop_name and not _body_raw.strip():
+        return Parsed(raw_multiline, bool(workshop_prefix), workshop_prefix,
+                      "ny_workshop_name", workshop_name.group(1).strip())
+    if re.fullmatch(r"- *название мастерской", workshop_head, re.I) and not _body_raw.strip():
+        return Parsed(raw_multiline, bool(workshop_prefix), workshop_prefix, "ny_workshop_name_reset", "")
+
+    workshop_match = re.fullmatch(r"(моя мастерская|мастерская)(?:@([A-Za-z0-9_]+))?(?: +(.+))?",
+                                  workshop_head, re.I)
+    if workshop_match:
+        name, dest, args = workshop_match.groups()
+        is_own = name.casefold() == "моя мастерская"
+        if (_body_raw.strip() or (is_own and args)
+                or (dest and (not workshop_prefix or dest.casefold() != str(BOT_USERNAME or "").lstrip("@").casefold()))):
+            return None
+        return Parsed(raw_multiline, bool(workshop_prefix), workshop_prefix,
+                      "ny_my_workshop" if is_own else "ny_workshop", (args or "").strip())
 
     reload_match = re.fullmatch(r"/reload(?:@([A-Za-z0-9_]+))?(?:[ \t]+([^\n]+))?",raw_multiline,re.I)
     if reload_match:
@@ -25416,6 +26174,11 @@ def parse_message_as_command(text: str, *, prefixed=False) -> Optional[Parsed]:
         parts = body.split(" ", 1)
         c = _strip_command_bot_suffix(parts[0])
         a = parts[1].strip() if len(parts) > 1 else ""
+
+        if c == "users_reload" and pch == "/":
+            if _body_raw.strip():
+                return None
+            return Parsed(raw_multiline, True, pch, c, a)
 
         if c in (
             "owner", "owner_remove",
@@ -26640,6 +27403,9 @@ def build_start_text(user, *, is_private_context: bool = True) -> str:
     lines.append("Что вас интересует?")
     lines.append(f'1. <code>Био настройки</code> — более гибкая настройка параметров уведомлений и прочего.')
     lines.append(f'2. <code>Био обращение</code> — если заметили, что в моей работе что-то не так, или появились вопросы по игре и моей работе впринципе, обратитесь в техподдержку.\n')
+    event_intro=_bw_new_year_intro()
+    if event_intro:
+        lines.append(event_intro+"\n")
     lines.append(f'⚠️ Если у вас произошла ошибка в моей работе, пожалуйста, срочно сообщите об этом в техподдержку.\n')
 
     lines.append('👨‍⚕️ <b>Агенты технической поддержки</b>, которые могут ответить на ваши вопросы:')
@@ -26757,6 +27523,7 @@ def _bw_admin_check(cmd):
 # Белый список быстрой клавиатуры
 QUICKKB_ALLOWED_COMMANDS = {
     *_BW_ADMIN_COMMANDS,
+    *_BW_EVENT_GAME_COMMANDS,
     # Профиль, настройка профиля, католог промокодов
     "timezone",
     "profile", "profile_self", "profile_other", "profile_hide", "profile_show",
@@ -26792,13 +27559,13 @@ QUICKKB_ALLOWED_COMMANDS = {
 
     # Статистика, топы, дуэли, РП/МРП и калькуляторы.
     "agent_status", "rp_stats", "cof_inf_stats",
-    "top_users", "top_users_chat", "top_diseases", "top_diseases_chat",
-    "top_corps", "top_corps_chat",
+    *_BW_TOP_COMMANDS,
     "duel_call", "duel_call_stake", "duel_accept", "duel_decline", "duel_cancel",
     "duel_fire", "duel_aim", "duel_break_aim", "duel_surrender",
     "duel_bets_list", "duel_bet", "duel_stats",
     "mrp_add", "mrp_delete", "mrp_clear_all", "mrp_list",
     "calc", "calc_upg", "calc_chance", "calc_buff", "calc_exp", "calc_duel",
+    *_BW_EVENT_CALC_COMMANDS,
     "message_stats",
 
     # Публикации.
@@ -26809,8 +27576,8 @@ QUICKKB_ALLOWED_COMMANDS = {
     "my_owner", "my_owner_remove", 
     "my_meneger", "my_meneger_remove",
     "bot_ban", "bot_unban", "remake_lab", "delete_user_db", "blacklist",
-    "name_lock_user", "name_lock_lab", "name_lock_pat", "name_lock_corp",
-    "db_fife", "db_fife_stat", "db_fife_msg", "db_fife_upd", "its",
+    "name_lock_user", "name_lock_lab", "name_lock_pat", "name_lock_corp", "name_lock_gend", "name_lock_ws",
+    "users_reload", "db_fife", "db_fife_stat", "db_fife_msg", "db_fife_upd", "its",
     "edit_k", "edit_b", "duel_cof_stats", "duel_cof_break", "duel_cof_break_bon",
     "duel_cof_aim", "duel_cof_base_pts", "duel_rounds",
 }
@@ -26833,6 +27600,7 @@ QUICKKB_PRIVATE_ONLY_CMDS = { # приватные кнопки лс клави�
     "blacklist",
     "db_fife",
     "db_fife_stat",
+    "users_reload",
     "db_fife_msg",
     "db_fife_upd",
     "its",
@@ -26842,6 +27610,7 @@ QUICKKB_PRIVATE_ONLY_CMDS = { # приватные кнопки лс клави�
 # Групповые команды бота
 QUICKKB_GROUP_ONLY_CMDS = {
     "layout_auto", "automation", *_BW_MOD_GROUP_ONLY,
+    "ny_santa_top_chat",
     "top_users_chat",
     "top_diseases_chat",
     "top_corps_chat",
@@ -26988,11 +27757,7 @@ def quick_keyboard_slots(user_id: int) -> list[dict]:
 
         if (
             not label
-            or not quick_keyboard_command_allowed_in_chat(
-                command_text,
-                "",
-                uid
-            )
+            or not quick_keyboard_command_allowed_in_chat(command_text, "", uid, saved=True)
         ):
             invalid_indexes.append(idx)
             out.append({
@@ -27611,7 +28376,8 @@ def quick_keyboard_reply_markup(user_id: int, chat_type: str = "private", chat_i
 def quick_keyboard_command_allowed_in_chat(
     command_text: str,
     chat_type: str,
-    user_id: int = 0
+    user_id: int = 0,
+    *, saved: bool = False
 ) -> bool:
     text = str(command_text or "").strip()
     if not text:
@@ -27619,7 +28385,11 @@ def quick_keyboard_command_allowed_in_chat(
 
     parsed = parse_message_as_command(text)
 
-    if parsed and parsed.cmd in ("reload","file_id","layout_translate"):
+    if parsed and parsed.cmd == "modules":
+        return str(chat_type or "").lower() in ("", "private") and is_creator(int(user_id or 0))
+
+    if parsed and (parsed.cmd in _BW_EVENT_ADMIN_COMMANDS
+                   or parsed.cmd in ("reload","file_id","layout_translate")):
         return False
     
     if parsed is None and (_BW_AUTO_COMMAND.fullmatch(text) or _BW_OLD_ASS.fullmatch(text)):
@@ -27632,9 +28402,14 @@ def quick_keyboard_command_allowed_in_chat(
         )
         return bool(action)
 
-    if parsed.cmd == "message_stats":
-        spec = _stats_args(parsed.args)
-        if spec is None or (chat_type in ("group", "supergroup") and spec[0] is not None and spec[0] > 30):
+    if parsed.cmd in (_BW_EVENT_GAME_COMMANDS | _BW_EVENT_CALC_COMMANDS) and not saved and not _bw_feature_available(parsed.cmd):
+        return False
+
+    if parsed.cmd in _BW_STAT_COMMANDS and not saved:
+        active = _bw_current_module("statistic.py")
+        if not active:
+            return False
+        if parsed.cmd == "message_stats" and active[1].message_args(parsed.args, chat_type) is None:
             return False
 
     if parsed.cmd not in QUICKKB_ALLOWED_COMMANDS:
@@ -27649,6 +28424,10 @@ def quick_keyboard_command_allowed_in_chat(
     ctype = str(chat_type or "").lower()
     is_private = ctype == "private"
     is_group = ctype in ("group", "supergroup")
+
+    if parsed.cmd == "users_reload":
+        return (ctype in ("", "private") and can_manage_support(int(user_id or 0))
+                and bool(_account_reload_spec(parsed.args)))
 
     if is_group and parsed.cmd in QUICKKB_PRIVATE_ONLY_CMDS:
         return False
@@ -27802,11 +28581,7 @@ def quick_keyboard_copy_by_id(user_id: int, config_id: str) -> tuple[bool, str]:
             
                 if (
                     not label
-                    or not quick_keyboard_command_allowed_in_chat(
-                        command_text,
-                        "",
-                        uid
-                    )
+                    or not quick_keyboard_command_allowed_in_chat(command_text, "", uid, saved=True)
                 ):
                     continue
             
@@ -28093,42 +28868,648 @@ def _bw_switch(chat_id,feature):
                  (f"{feature}:{int(chat_id)}",))
     return str(row[0]) == "1" if row else feature == "layout_commands"
 
+def _bw_forward_allowed(message):
+    """Обычное сообщение или подтверждённая Telegram пересылка самого автора."""
+    origin = getattr(message, "forward_origin", None)
+    legacy = getattr(message, "forward_from", None)
+    if any(getattr(message, k, None) for k in
+           ("forward_from_chat", "forward_sender_name", "is_automatic_forward")):
+        return False
+    if origin is None and legacy is None and not getattr(message, "forward_date", None):
+        return True
+    sender = getattr(message, "from_user", None)
+    uid = getattr(sender, "id", None)
+    if uid is None or getattr(sender, "is_bot", False):
+        return False
+    if origin is not None:
+        if getattr(origin, "type", None) != "user":
+            return False
+        original = getattr(origin, "sender_user", None)
+        if getattr(original, "id", None) != uid or getattr(original, "is_bot", False):
+            return False
+    elif legacy is None:
+        return False
+    if legacy is not None and (getattr(legacy, "id", None) != uid or getattr(legacy, "is_bot", False)):
+        return False
+    return True
+
 def _bw_live_sender(message):
     u = getattr(message, "from_user", None)
     return bool(u and not u.is_bot and u.id != BOT_ID and not any(
-        getattr(message, k, None) for k in (
-            "sender_chat","via_bot","forward_origin","forward_date","forward_from",
-            "forward_from_chat","is_automatic_forward"
-        )
-    ))
+        getattr(message, k, None) for k in ("sender_chat", "via_bot", "is_automatic_forward")
+    ) and _bw_forward_allowed(message))
 
-def _bw_load_character():
+# ==== ==== МОДУЛИ И РЕСУРСЫ ==== ====
+def _bw_connect_character(module):
+    api = module.register(
+        bot=bot,
+        dictionary_path=os.path.join(BASE_DIR, "bot_character.txt"),
+        identity=lambda: (BOT_ID, BOT_TITLE, BOT_USERNAME),
+        refresh=refresh_bot_identity,
+        live_sender=_bw_live_sender,
+        extract=_reply_message_text_and_entities,
+        parse_rp=_parse_rp_message,
+        strip_prefix=strip_bio_prefix,
+        phrases_on=lambda cid: _bw_switch(cid, "bot_phrases"),
+        get_morph=lambda: _bw_lang_tools()[1],
+        blocked=lambda uid: is_bot_banned(uid) or _account_deleted(uid),
+        escape=h,
+        report=send_error_report,
+    )
+    inspect.signature(api.retort).bind(None, None)
+    if not isinstance(api.history, dict) or not isinstance(api.spoken, dict):
+        raise TypeError("Требуется версия характера с историей ответов")
+    if not api.dictionary():
+        raise ValueError("Не удалось загрузить bot_character.txt")
+    return api
+
+def _bw_connect_quotes(module):
+    inspect.signature(module.render_quote).bind([], emoji_assets={})
+    inspect.signature(module.render_group).bind("", [])
+    return module
+
+def _bw_connect_statistics(module):
+
+    api = module.register(
+        bot=bot, db_lock=DB_LOCK, db_one=db_one, db_all=db_all, db_exec=db_exec,
+        now=now_ts, period_start=_stats_start, half=_period_half_token, unit=_timer_period_unit_key,
+        escape=h, emoji=premium_emoji_html, rp_emoji=rp_premium_emoji_html,
+        keyboard=InlineKeyboardMarkup, button=_raw_button_build, icon_button=_ikb_premium_icon_only,
+        settings_cb=_settings_cb, hint=_command_hint_text, answer_hint=_answer_command_hint,
+        edit=limited_edit_message_text, blocked=lambda uid: is_bot_banned(uid) or _account_deleted(uid),
+        guard_game=_main_game_callback_guard, report=send_error_report,
+        rp_catalog=load_rp_actions, rp_counts=_rp_stats_counts, messages=_stats_report,
+        tops={"U": render_top_users, "D": render_top_diseases, "C": render_top_corps},
+        duels=render_overall_duel_stats_text, chat_duels=render_duel_stats_text,
+        inline_duels=render_inline_duel_stats_text, article=_inline_article,
+        duel_thumb=INLINE_THUMB_DUEL_URL, top_tag=TOPUI_TAG,
+    )
+    if any(inspect.iscoroutinefunction(fn) for fn in (
+        api.command, api.callback, api.inline_duel, api.rp_screen, api.message_args
+    )):
+        raise TypeError("Для статистики нужны синхронные обработчики")
+    inspect.signature(api.command).bind(None, None)
+    inspect.signature(api.callback).bind(None)
+    inspect.signature(api.inline_duel).bind(1)
+    inspect.signature(api.rp_screen).bind(1, from_settings=True, from_profile=False)
+    inspect.signature(api.message_args).bind("", "private")
+    if api.message_args("", "private") != (None, 1, "hours24", "сутки"):
+        raise ValueError("Модуль статистики не распознал стандартный период")
+    return api
+
+def _bw_event_resource_operation(action, uid, op_id, *, resource="skill", amount=1, materials=0):
+    '''
+    Расход/возврат или начисление и маркер одной транзакцией.
+    Старые маркеры очков и обмена Падуба сохраняют формат.
+    '''
+    uid = int(uid)
+    limit=9223372036854775807
+    sale=resource=="gift_sale"
+    if (uid<=0 or type(amount) is not int or type(materials) is not int
+            or not re.fullmatch(r"[0-9a-f]{32}",op_id)):
+        raise ValueError("Неверная межбазовая операция события")
+    if sale:
+        if action not in ("credit","finish") or not (0<=amount<=limit and 0<=materials<=limit and (amount or materials)):
+            raise ValueError("Неверная операция продажи подарков")
+        col=None
+        marker=f"{uid}:{amount}:{materials}"
+    else:
+        if (not 1<=amount<=limit or materials!=0 or action not in ("check","debit","finish","refund")
+                or resource not in ("skill","bio") or (resource=="skill" and amount!=1)):
+            raise ValueError("Неверная межбазовая операция события")
+        col={"skill":"skill_points","bio":"all_bio_mater"}[resource]
+        marker=str(uid) if resource=="skill" else f"{uid}:{amount}"
+    key="event:new_year:"+resource+":"+op_id
+    with DB_LOCK:
+        if not Path(DB_PATH).is_file():
+            raise FileNotFoundError(DB_PATH)
+        db = sqlite3.connect(DB_PATH, timeout=8)
+        try:
+            db.execute("PRAGMA busy_timeout=8000")
+            db.execute("PRAGMA synchronous=FULL")
+            with db:
+                if action != "check":
+                    db.execute("BEGIN IMMEDIATE")
+                row = db.execute("SELECT value FROM bot_runtime_settings WHERE key=?", (key,)).fetchone()
+                if row is not None and row[0] != marker:
+                    raise ValueError("Владелец или сумма операции не совпадают")
+                if sale:
+                    if action=="credit":
+                        if row is not None:
+                            return True
+                        db.execute("INSERT OR IGNORE INTO labs(user_id,lab_active) VALUES(?,0)",(uid,))
+                        changed=db.execute(
+                            "UPDATE labs SET all_bio_res=COALESCE(all_bio_res,0)+?, all_bio_mater=COALESCE(all_bio_mater,0)+? "
+                            "WHERE user_id=? AND COALESCE(all_bio_res,0)<=? AND COALESCE(all_bio_mater,0)<=?",
+                            (amount,materials,uid,limit-amount,limit-materials)).rowcount
+                        if changed!=1:
+                            return False
+                        db.execute("INSERT INTO bot_runtime_settings(key,value) VALUES (?,?)",(key,marker))
+                    elif row is not None:
+                        db.execute("DELETE FROM bot_runtime_settings WHERE key=?",(key,))
+                    return True
+                if action == "check":
+                    return row is not None
+                if action == "debit":
+                    if row is not None:
+                        return True
+                    changed = db.execute(f"UPDATE labs SET {col}=COALESCE({col},0)-? "
+                                         f"WHERE user_id=? AND COALESCE({col},0)>=?", (amount,uid,amount)).rowcount
+                    if changed != 1:
+                        return False
+                    db.execute("INSERT INTO bot_runtime_settings(key,value) VALUES (?,?)", (key,marker))
+                elif row is not None:
+                    if action == "refund":
+                        changed = db.execute(f"UPDATE labs SET {col}=COALESCE({col},0)+? "
+                                             f"WHERE user_id=? AND COALESCE({col},0)<=?",
+                                             (amount,uid,9223372036854775807-amount)).rowcount
+                        if changed != 1:
+                            raise RuntimeError("Не удалось вернуть средства межбазовой операции")
+                    db.execute("DELETE FROM bot_runtime_settings WHERE key=?", (key,))
+                return True
+        finally:
+            db.close()
+
+def _bw_event_lab_exchange_info(uid):
+    row = db_one("SELECT COALESCE(synthesis,1), COALESCE(all_bio_mater,0) FROM labs WHERE user_id=?", (int(uid),))
+    if row is None:
+        return 1, 0
+    return max(1,int(row[0])), max(0,int(row[1]))
+
+def _bw_connect_new_year(module):
+    api = module.register(
+        db_path=Path(DATA_DIR) / "new_year_event.db",
+        db_lock=DB_LOCK, main_db_one=db_one, main_db_exec=db_exec, now=now_ts,
+        keyboard=InlineKeyboardMarkup, button=_raw_button_build,
+        lead_button=_ikb_premium_lead, icon_button=_ikb_premium_icon_only,
+        skill_operation=_bw_event_resource_operation,
+        user_label=lambda uid: _user_display_from_any(
+            uid, BOT_USERNAME, BOT_TITLE) if uid == BOT_ID else _user_display_from_any(uid),
+        gender_pick=_gender_pick, bot_id=lambda: int(BOT_ID),
+        bio_operation=lambda action, uid, op_id, amount: _bw_event_resource_operation(
+            action, uid, op_id, resource="bio", amount=amount),
+        lab_exchange_info=_bw_event_lab_exchange_info,
+        gift_credit=lambda action,uid,op_id,res,mat: _bw_event_resource_operation(
+            action,uid,op_id,resource="gift_sale",amount=res,materials=mat),
+        blocked=lambda uid: uid == BOT_ID or is_bot_banned(uid) or _account_deleted(uid) or _is_game_bot_target(uid),
+        default_name=lambda uid: default_lab_name(get_user_row(uid), uid),
+        validate_name=lambda name: bool(_owned_name_for_display(name)),
+        fmt_short=_fmt_k, fmt_full=_ru_dots, plural=_ru_form,
+        collectibles_enabled=lambda: _BOT_SETTINGS["gift_collectibles_enabled"] == "1",
+    )
+    bot_settings_load()
+    for fn in (api.status, api.tick, api.admin_command, api.coefficient_callback, api.get_coefficients,
+               api.workshop_command, api.workshop_callback, api.change_fanfares,
+               api.workshop_upgrade_command, api.bind_workshop_preview, api.balance_amounts,
+               api.farm_command, api.farm_button, api.exchange_command, api.economy_callback,
+               api.elf_command, api.render_coefficient_chart, api.bot_balance_amounts,
+               api.transfer_to_bot, api.parse_gift, api.give_gift,
+               api.gift_catalog, api.accept_gift, api.workshop_inline,
+               api.inventory_command, api.inventory_callback, api.bind_inventory_preview,
+               api.inventory_button, api.inventory_access_target, api.inventory_image_target,
+               api.inventory_image, api.rebind_inventory_message, api.test_gift,
+               api.krampus_command,api.krampus_callback,api.reload_after_restore,
+               api.santa_ranking,api.remember_chat_instance,
+               api.event_notice_batch,api.mark_event_notice,api.record_participation,api.user_preferences,api.set_user_preferences,
+               api.prepare_promo_reward,api.settle_promo_reward,api.appearance_active,api.calculator):
+        if inspect.iscoroutinefunction(fn):
+            raise TypeError("🎄 Для новогоднего события нужны синхронные функции")
+    inspect.signature(api.status).bind()
+    inspect.signature(api.tick).bind()
+    inspect.signature(api.admin_command).bind("module", "", 1)
+    inspect.signature(api.coefficient_callback).bind("", 1, 1)
+    inspect.signature(api.get_coefficients).bind()
+    inspect.signature(api.calculator).bind("calc_gift", "", inline=False, user_id=None)
+    inspect.signature(api.workshop_command).bind(1, 1, show_balance=True, name=None)
+    inspect.signature(api.workshop_callback).bind("", 1, 1, 1, show_balance=True)
+    inspect.signature(api.change_fanfares).bind(1, 0)
+    inspect.signature(api.workshop_upgrade_command).bind(1, "F", 1, False, 1, show_balance=True)
+    inspect.signature(api.bind_workshop_preview).bind(1, 1, 1, 1, "")
+    inspect.signature(api.balance_amounts).bind(1)
+    inspect.signature(api.farm_command).bind(1, show_balance=True)
+    inspect.signature(api.farm_button).bind(1)
+    inspect.signature(api.exchange_command).bind(1, "B", 1, 1, show_balance=True)
+    inspect.signature(api.economy_callback).bind("", 1, 1, 1, show_balance=True)
+    inspect.signature(api.elf_command).bind(1, "E", 1, 1, show_balance=True)
+    inspect.signature(api.render_coefficient_chart).bind("farm", {}, 0)
+    inspect.signature(api.inventory_command).bind(1,"ny_inventory","",1,owner=2)
+    inspect.signature(api.inventory_button).bind(1,2)
+    inspect.signature(api.inventory_access_target).bind("",1)
+    inspect.signature(api.inventory_image_target).bind("",1)
+    inspect.signature(api.inventory_image).bind(1,2,1,private=True,render=False)
+    inspect.signature(api.test_gift).bind()
+    inspect.signature(api.rebind_inventory_message).bind(1,1,1,2)
+    inspect.signature(api.inventory_callback).bind("",1,1,1)
+    inspect.signature(api.bind_inventory_preview).bind(1,1,1,"")
+    inspect.signature(api.krampus_command).bind(1,2,1,candidates=None,notify=False,show_balance=True)
+    inspect.signature(api.krampus_callback).bind("",1,1,1,show_balance=True)
+    inspect.signature(api.reload_after_restore).bind()
+    inspect.signature(api.santa_ranking).bind(30,0,include_daily=True)
+    inspect.signature(api.remember_chat_instance).bind(-1,"123")
+    inspect.signature(api.user_preferences).bind(1,active_only=True)
+    inspect.signature(api.set_user_preferences).bind(1,enabled=True,hidden=False)
+    inspect.signature(api.appearance_active).bind()
+    inspect.signature(api.prepare_promo_reward).bind(1, 5, 10)
+    inspect.signature(api.settle_promo_reward).bind("0"*32)
+    inspect.signature(api.event_notice_batch).bind("start",[])
+    inspect.signature(api.mark_event_notice).bind("finish",1,1,done=True)
+    inspect.signature(api.record_participation).bind(1,season_id=1)
+    status = api.status()
+    if status["state"] not in ("active", "completed", "unavailable"):
+        raise ValueError("⚠️🗂️🎄 Неверное состояние новогоднего события")
+    _db_keep_event_wal_open()
+    return api
+
+def _bw_event_admin_allowed(uid):
+    return ((is_creator(uid) or can_use_owner_commands(uid))
+            and not is_bot_banned(uid) and not _account_deleted(uid))
+
+_BW_NEW_YEAR_MODULE = "minigame/new_year/new_year_event.py"
+
+# Путь, обязательные имена, адаптер, горячая замена, перенос состояния, подпись кнопки.
+_BW_MODULES = {
+    "bot_character.py": (("register", "_bw_read_dictionary"), _bw_connect_character, True,
+                         ("history", "spoken"), "Фразы бота"),
+    "quote_render.py": (("render_quote", "render_group"), _bw_connect_quotes, True, (), "Цитаты"),
+    "statistic.py": (("register",), _bw_connect_statistics, True, (), "Статистика"),
+    _BW_NEW_YEAR_MODULE: (("register",), _bw_connect_new_year, True, (), "Новогодний переполох"),
+}
+_BW_RESOURCES = (
+    "bot_character.txt", "data/iso8601.txt", "data/misalign.txt", "data/posts.txt",
+    "data/quote_avatar.png", "data/random_events.txt", "data/rp_actions.txt",
+    "data/new_year_random_events.txt", "data/new_year_misalign.txt",
+)
+_BW_RUNNING = {}  # путь → (пространство имён, объект для вызовов, SHA-256 загруженного кода)
+_BW_DISABLED = set()
+_BW_FAILED = {}  # последняя неудачная попытка для конкретного содержимого файла
+_BW_CHECK_LOCK = threading.Lock()
+_BW_CALLS = threading.Condition()
+_BW_ACTIVE = {}
+_BW_SWITCHING = set()
+try:
+    _BW_MAIN_HASH = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+except OSError:
+    _BW_MAIN_HASH = ""
+
+@contextmanager
+def _bw_using(name):
+    with _BW_CALLS:
+        _BW_CALLS.wait_for(lambda: name not in _BW_SWITCHING)
+        current = _bw_current_module(name)
+        if current:
+            _BW_ACTIVE[name] = _BW_ACTIVE.get(name, 0) + 1
     try:
-        from modules import bot_character
-        return bot_character.register(
-            bot=bot,
-            dictionary_path=os.path.join(BASE_DIR, "bot_character.txt"),
-            identity=lambda: (BOT_ID, BOT_TITLE, BOT_USERNAME),
-            refresh=refresh_bot_identity,
-            live_sender=_bw_live_sender,
-            extract=_reply_message_text_and_entities,
-            parse_rp=_parse_rp_message,
-            strip_prefix=strip_bio_prefix,
-            phrases_on=lambda cid: _bw_switch(cid, "bot_phrases"),
-            get_morph=lambda: _bw_lang_tools()[1],
-            blocked=lambda uid: is_bot_banned(uid) or _account_deleted(uid),
-            escape=h,
-            report=send_error_report,
-        )
-    except Exception as exc:
-        send_error_report("modules.bot_character.register", exc)
-        return None
+        yield current[1] if current else None
+    finally:
+        if current:
+            with _BW_CALLS:
+                _BW_ACTIVE[name] -= 1
+                if not _BW_ACTIVE[name]:
+                    _BW_CALLS.notify_all()
 
-_BW_CHARACTER = _bw_load_character()
+def _bw_install(name, path, code, digest, actor, *, enabling=False):
+    required, connect, _, keep = _BW_MODULES[name][:4]
+    package, _, stem = name[:-3].replace("/", ".").rpartition(".")
+    key = "modules." + (package + "." if package else "") + "_bw_" + stem + "_" + digest
+    spec = importlib.util.spec_from_file_location(key, str(path))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[key] = module
+    try:
+        exec(code, module.__dict__)
+
+        if any(not callable(getattr(module, fn, None)) for fn in required):
+            raise TypeError("Неверные функции подключения")
+        api = connect(module)
+
+        if api is None or sys.modules.get(key) is not module:
+            raise RuntimeError("Не удалось подтвердить подключение")
+        with _BW_CALLS:
+            _BW_SWITCHING.add(name)
+
+        try:
+            with _BW_CALLS:
+                _BW_CALLS.wait_for(lambda: not _BW_ACTIVE.get(name))
+                old = _BW_RUNNING.get(name)
+
+            if actor and not is_creator(actor):
+                raise PermissionError("Сменился разработчик")
+
+            if not enabling and _bw_module_disabled(name):
+                with _BW_CALLS:
+                    _BW_DISABLED.add(name)
+                raise RuntimeError("Работа модуля отключена")
+
+            if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                raise RuntimeError("Файл изменился во время проверки")
+
+            if old:
+                for field in keep:
+                    setattr(api, field, getattr(old[1], field))
+            with _BW_CALLS:
+                if not enabling and name in _BW_DISABLED:
+                    raise RuntimeError("Работа модуля отключена")
+                _BW_RUNNING[name] = (module, api, digest)
+                if old and old[0].__name__ != key:
+                    sys.modules.pop(old[0].__name__, None)
+        finally:
+            with _BW_CALLS:
+                _BW_SWITCHING.discard(name)
+                _BW_CALLS.notify_all()
+    except (Exception, SystemExit):
+        sys.modules.pop(key, None)
+        raise
+
+def _bw_module_disabled(name):
+    row = db_one("SELECT value FROM bot_runtime_settings WHERE key=?", ("module_enabled:" + name,))
+    if row is None and name == _BW_NEW_YEAR_MODULE:
+        row = db_one("SELECT value FROM bot_runtime_settings WHERE key=?", ("module_enabled:minigame/new_year_event.py",))
+    return bool(row and str(row[0]) == "0")
+
+def _bw_save_module(actor, name, enable):
+    with DB_LOCK:
+        if name not in _BW_MODULES or not actor or not is_creator(actor):
+            raise PermissionError("Недоступный переключатель модуля")
+        db_exec(
+            "INSERT INTO bot_runtime_settings(key,value) VALUES (?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            ("module_enabled:" + name, str(int(enable))), commit=True
+        )
+        with _BW_CALLS:
+            if enable:
+                _BW_DISABLED.discard(name)
+            else:
+                _BW_DISABLED.add(name)
+        if not enable and name == "bot_character.py":
+            _BW_PHRASE_REQUESTS.clear()
+    if not enable and name == "quote_render.py":
+        with _QUOTE_DM_LOCK:
+            _QUOTE_DM_CACHE.clear()
+
+def _bw_module_status(*, apply=False, startup=False, actor=None, switch=None):
+    root = Path(BASE_DIR)
+    with _BW_CHECK_LOCK:
+        if actor and not is_creator(actor):
+            raise PermissionError("Сменился разработчик")
+        enabling = None
+        if switch is not None:
+            target, enable = switch
+            if (apply or startup or not actor or not is_creator(actor)
+                    or target not in _BW_MODULES or type(enable) is not bool):
+                raise PermissionError("Недоступный переключатель модуля")
+            if enable and target in _BW_DISABLED:
+                enabling = target
+            elif not enable and target not in _BW_DISABLED:
+                _bw_save_module(actor, target, False)
+        modules = set(_BW_MODULES)
+        resources = set(_BW_RESOURCES)
+        issues = []
+        def scan_error(exc):
+            issues.append("Не удалось прочитать каталог модулей или данных")
+            if apply:
+                send_error_report("modules.scan", exc)
+        for directory, suffixes in (("modules", (".py",)), ("data", (".txt", ".png", ".jpg", ".webp"))):
+            folder = root / directory
+            if not folder.is_dir() or folder.is_symlink():
+                continue
+            for parent, dirs, files in os.walk(folder, onerror=scan_error):
+                dirs[:] = [d for d in dirs if not d.startswith((".", "__")) and not d.startswith("db_")
+                           and not (Path(parent) / d).is_symlink()]
+                for filename in files:
+                    if filename.startswith(".") or not filename.lower().endswith(suffixes):
+                        continue
+                    file = Path(parent) / filename
+                    if directory == "modules":
+                        modules.add(file.relative_to(folder).as_posix())
+                    else:
+                        resources.add(file.relative_to(root).as_posix())
+
+        if apply:
+            disabled = {name for name in _BW_MODULES if _bw_module_disabled(name)}
+            with _BW_CALLS:
+                _BW_DISABLED.clear()
+                _BW_DISABLED.update(disabled)
+        try:
+            restart = not _BW_MAIN_HASH or hashlib.sha256(Path(__file__).read_bytes()).hexdigest() != _BW_MAIN_HASH
+        except OSError as exc:
+            restart = True
+            issues.append("Не удалось прочитать основной файл")
+            if apply:
+                send_error_report("modules.main", exc)
+
+        rows = []
+        for name in sorted(modules):
+            path = root / "modules" / name
+            rule = _BW_MODULES.get(name)
+            previous = _BW_RUNNING.get(name)
+            requested = name == enabling
+            refresh = apply or requested
+            enabled = bool(rule and (requested or name not in _BW_DISABLED))
+            found, digest, error, note, action = False, "", "", "", "Пропущены"
+            try:
+                found = path.is_file()
+                if not found:
+                    if enabled:
+                        error = "нет файла"
+                    else:
+                        note = "нет файла"
+                else:
+                    if (path.is_symlink() or (root / "modules").is_symlink()
+                            or not path.resolve().is_relative_to((root / "modules").resolve())):
+                        raise OSError("Недопустимый путь модуля")
+                    raw = path.read_bytes()
+                    digest = hashlib.sha256(raw).hexdigest()
+                    code = compile(raw, str(path), "exec", dont_inherit=True)
+                    if not rule:
+                        note = "нет в реестре" if raw.strip() else "пустой файл"
+                    elif not raw.strip():
+                        error = "пустой файл"
+                    elif missing := [fn for fn in rule[0] if fn not in code.co_names]:
+                        error = "нет функций " + ", ".join(missing)
+                    elif not enabled:
+                        note = "отключён вручную"
+                        if _BW_FAILED.get(name) == digest:
+                            error = "ошибка подключения"
+                    elif previous and digest == previous[2] and sys.modules.get(previous[0].__name__) is previous[0]:
+                        note = "версия совпадает"
+                    elif not rule[2] and not startup:
+                        note = "нужен перезапуск бота"
+                        restart = True
+                    elif not refresh:
+                        if _BW_FAILED.get(name) == digest:
+                            error = "при последней проверке подключить не удалось"
+                        else:
+                            note = "есть изменения" if previous else "ожидает подключения"
+                    else:
+                        _bw_install(name, path, code, digest, actor, enabling=requested)
+                        _BW_FAILED.pop(name, None)
+                        action = "Обновлены" if previous else "Подключены"
+                    if requested and not error and name in _BW_RUNNING and _BW_RUNNING[name][2] == digest:
+                        if name == "bot_character.py":
+                            data = (root / "bot_character.txt").read_text(encoding="utf-8-sig")
+                            _BW_RUNNING[name][0]._bw_read_dictionary(data)
+                        _bw_save_module(actor, name, True)
+                        _BW_FAILED.pop(name, None)
+
+                if refresh and enabled and error and name in ("statistic.py", _BW_NEW_YEAR_MODULE):
+                    send_error_report("modules.check." + name, RuntimeError(error))
+
+            except (Exception, SystemExit) as exc:
+                error = ("ошибка синтаксиса" if isinstance(exc, SyntaxError) else
+                         "файл недоступен" if isinstance(exc, OSError) else "ошибка подключения")
+
+                if refresh:
+                    if digest and enabled:
+                        _BW_FAILED[name] = digest
+                    send_error_report("modules.check." + name, exc)
+
+            enabled = bool(rule and name not in _BW_DISABLED)
+            current = _BW_RUNNING.get(name)
+            loaded = bool(current and sys.modules.get(current[0].__name__) is current[0])
+
+            if current and not loaded:
+                error = "загрузка не подтверждена"
+
+            calendar = None
+            if name == _BW_NEW_YEAR_MODULE and enabled and loaded:
+                try:
+                    with _bw_using(name) as event:
+                        if event is not None:
+                            calendar = event.status()
+                except Exception as exc:
+                    error = "ошибка календаря события"
+                    if refresh:
+                        send_error_report("modules.calendar." + name, exc)
+
+            if requested and not enabled:
+                note = "включение не применено" + (", нужен перезапуск" if not rule[2] else "")
+
+            if error:
+                action = "Неисправны"
+                if enabled:
+                    if apply:
+                        note = "обновление не применено" if previous else "не подключён"
+                    if previous and loaded:
+                        note = (note + ", " if note else "") + "сохранена рабочая версия"
+            rows.append(dict(name=name, registered=bool(rule), found=found, loaded=loaded, enabled=enabled,
+                             active=loaded and enabled, disk=digest, running=current[2] if loaded else "",
+                             error=error, note=note, action=action))
+            if name == _BW_NEW_YEAR_MODULE:
+                rows[-1]["calendar"] = calendar or {
+                    "state": "unavailable", "label": "Недоступен",
+                    "period_text": "", "next_period_text": "",
+                }
+                if calendar is None:
+                    rows[-1]["active"] = False
+
+        files = []
+        for name in sorted(resources):
+            path = root / name
+            found, error = False, ""
+            try:
+                found = path.is_file()
+                if found:
+                    if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+                        raise OSError("Недопустимый путь ресурса")
+                    raw = path.read_bytes()
+                    if name.lower().endswith(".txt"):
+                        text = raw.decode("utf-8-sig")
+                        if name == "bot_character.txt" and "bot_character.py" in _BW_RUNNING:
+                            _BW_RUNNING["bot_character.py"][0]._bw_read_dictionary(text)
+                    elif not raw or (name.lower().endswith(".png") and not raw.startswith(b"\x89PNG\r\n\x1a\n")):
+                        error = "повреждён файл изображения"
+                elif name == "bot_character.txt" and "bot_character.py" not in _BW_DISABLED:
+                    error = "нет словаря"
+            except Exception as exc:
+                error = "файл недоступен" if isinstance(exc, OSError) else "ошибка формата"
+                if apply:
+                    send_error_report("modules.resource." + name, exc)
+            files.append(dict(name=name, found=found, error=error))
+        return dict(modules=rows, resources=files, issues=issues, restart=restart)
+
+# ==== СЛУЖЕБНЫЙ ОТЧЁТ В ЛС РАЗРАБОТЧИКА ====
+def _bw_module_report(state, *, update=False, startup=False):
+    rows, files = state["modules"], state["resources"]
+    if startup:
+        problems = [h(item) for item in state["issues"]]
+        problems.extend(f"{h(r['name'])} — {h(r['error'])}" for r in rows + files if r["error"])
+        if not problems:
+            return ""
+        return "\n".join(["<b>Ошибки при запуске модулей</b>", *problems, "", "Полный отчёт — /modules"])
+    lines = ["<b>🔄️🗂️ Обновление модулей</b>" if update else "<b>🗂️ Состояние модулей</b>"]
+    if update:
+        for group in ("Подключены", "Обновлены", "Пропущены", "Неисправны"):
+            names = [h(r["name"]) for r in rows if r["action"] == group]
+            lines.append(f"{group} — " + (", ".join(names) or "нет"))
+    if state["restart"]:
+        lines.append("⚠️ Требуется полный перезапуск бота.")
+    lines.extend(h(item) for item in state["issues"])
+    for row in rows:
+        lines.extend(("", "<b>" + h(row["name"]) + "</b>"))
+        status = ["файл есть" if row["found"] else "файла нет",
+                  "загружен" if row["loaded"] else "не загружен",
+                  ("разрешён" if row["enabled"] else "отключён") if row["registered"] else "вне реестра"]
+        lines.append(" · ".join(status))
+        calendar = row.get("calendar")
+        if calendar:
+            lines.append("Состояние события — " + h(calendar["label"]))
+            period = calendar["period_text"]
+            override = calendar.get("override_text")
+            if period and period != override:
+                lines.append("Период — " + h(period))
+            if override:
+                lines.append("Ручной период — " + h(override))
+            if calendar["next_period_text"] and calendar["next_period_text"] != override:
+                lines.append("Следующий период — " + h(calendar["next_period_text"]))
+        if row["running"]:
+            versions = "В работе" if row["active"] else "В памяти"
+            versions += " " + row["running"][:10]
+            if row["disk"] and row["disk"] != row["running"]:
+                versions += " · на диске " + row["disk"][:10]
+            lines.append(versions)
+        detail = " · ".join(h(x) for x in (row["error"], row["note"]) if x)
+        if detail:
+            lines.append(detail)
+    lines.extend(("", "<b>Ресурсы</b>"))
+    for r in files:
+        status = r["error"] or ("доступен" if r["found"] else "нет файла")
+        lines.append(f"{h(r['name'])} — {h(status)}")
+    body = "\n".join(lines[1:]).strip()
+    return lines[0] + "\n<blockquote expandable>" + body + "</blockquote>"
+
+def _bw_refresh_keyboard(uid, view):
+    kb = InlineKeyboardMarkup()
+    kb.row(_ikb_premium_lead("🔄️", "Обновить модули", callback_data=f"BSET:{uid}:refresh:{view}"))
+    return kb
+
+def _bw_modules_request(uid=None, *, update=False, startup=False):
+    state = None
+    try:
+        if not startup and (not uid or not is_creator(uid)):
+            return
+        state = _bw_module_status(apply=update or startup, startup=startup, actor=None if startup else uid)
+        report = _bw_module_report(state, update=update, startup=startup)
+        if report:
+            if startup:
+                uid = get_current_creator_id()
+                header, body = "", report
+            else:
+                header, _, body = report.partition("\n")
+                header += "\n"
+            for index, part in enumerate(_post_html_split_by_visible_limit(body, 1900)):
+                if not is_creator(uid):
+                    return
+                kb = _bw_refresh_keyboard(uid, "report") if not startup and index == 0 else None
+                bot.send_message(int(uid), header + part, parse_mode="HTML", reply_markup=kb,
+                                 disable_web_page_preview=True)
+    except Exception as exc:
+        send_error_report("modules.request", exc)
+    return state
 
 def _bw_retort(message, rp=None):
-    return bool(_BW_CHARACTER and _BW_CHARACTER.retort(message, rp))
+    with _bw_using("bot_character.py") as character:
+        return bool(character and character.retort(message, rp))
 
+# === Команда ПИНГ ===
 def handle_ping_command(message, parsed: Optional[Parsed] = None):
     started = time.perf_counter()
 
@@ -28203,13 +29584,13 @@ while white who why will windows wine winter with wonderful word words work work
 write year yes yesterday you your youtube zero zoom
 """.split())
 _BW_RU = set("""
-а английская б баланс без биовар биовойны большое большой бот бота ботик будут был была было быстро
+а английская б бы баланс без биовар биовойны большое большой бот бота ботик будут был была было быстро
 быть в вам вас ваш ваша ваше ваши великий вечер вижу во вопросы времени время все всего всем всё вы
 вышел вышла где да два дела делать денег день деньги для до доброе добрый друг друзей друзья думаю
 дуэль его ей ему есть еще её ждать жизнь за завтра заражения заразить зачем здесь здравствуйте и
 игра игру игры из или инфо их к как клавиатура класс когда команд команда команды красиво круто
 куда лаб лаба лаборатория лежит лучше люблю меня мир мне мобильный моего моей можно мой моя мы на
-над надеюсь написал написала написано нас настройки наш наша нашего не немного неправильно нет но
+над надеюсь написал написала написано нас настройки наш наша нашего не ни немного неправильно нет но
 новую новый ночь нужен о об обращение он она они оно опечатка от ответ очень ошибка параметры
 пароль переведи перевести перевод перед пинг плохо по под поддержка подходит пожалуйста поиграем
 пока покажи помоги помощь понг понял поняла почему правда правильно привет приветствую проверка
@@ -28416,8 +29797,7 @@ def _bw_auto_translate(message):
         _bw_send_translation(message,result,automatic=True)
 
 def _bw_translate(message):
-    if message.chat.type not in ("group","supergroup"):
-        _deny_command_chat_scope(message,"group")
+    if message.chat.type not in ("private","group","supergroup"):
         return
     source = getattr(message,"reply_to_message",None)
     raw,entities = _reply_message_text_and_entities(source)
@@ -28573,29 +29953,6 @@ def render_emoji_pack_ids_page(pack_title: str, pack_url: str, items: list, page
             kb = kb_emoji_pack_pages(cache_key, page, total_pages)
 
     return "\n".join(lines), kb
-
-def handle_rp_stats_command(message):
-    chat_type = (getattr(message.chat, "type", "") or "").lower()
-    if chat_type not in ("private", "group", "supergroup"):
-        return
-    if is_channel_sender_message(message):
-        return
-    if getattr(message, "from_user", None) is None:
-        return
-
-    uid = int(message.from_user.id)
-    upsert_user(message.from_user)
-
-    try:
-        sent = _REAL_BOT_REPLY_TO(
-            message,
-            premiumize_html_text(render_rp_stats_text(uid)),
-            parse_mode="HTML",
-            disable_web_page_preview=True
-        )
-        remember_reply_pair_for_autodelete(sent, message)
-    except Exception:
-        return
 
 def handle_emoji_pack_ids_command(message, parsed: Parsed):
     short_name, pack_url = _extract_emoji_pack_name_and_url((parsed.args or "").strip())
@@ -28912,11 +30269,7 @@ def try_handle_rp_action_message(message, *, rp=None) -> bool:
 
         target_tag = public_user_tag(int(target_id))
 
-        if getattr(message, "reply_to_message", None):
-            extra_tail = (tail or "").strip()
-        else:
-            tail_parts = (tail or "").strip().split(None, 1)
-            extra_tail = tail_parts[1].strip() if len(tail_parts) > 1 else ""
+        extra_tail = _rp_extra_tail(tail,target_id)
     else:
         target_id, target_user_obj = resolve_rp_target(message, actor_id, tail)
         if target_id is not None and int(target_id) != int(actor_id):
@@ -28927,11 +30280,7 @@ def try_handle_rp_action_message(message, *, rp=None) -> bool:
             if target_user_obj is not None:
                 capture_user_context(message, target_user_obj)
 
-            if getattr(message, "reply_to_message", None):
-                extra_tail = (tail or "").strip()
-            else:
-                tail_parts = (tail or "").strip().split(None, 1)
-                extra_tail = tail_parts[1].strip() if len(tail_parts) > 1 else ""
+            extra_tail = _rp_extra_tail(tail,target_id)
         else:
             target_id = 0
             target_user_obj = None
@@ -29450,6 +30799,21 @@ def handle_admin_name_restriction_command(message, parsed: Parsed):
         )
         return
 
+    if parsed.cmd in ("name_lock_gend","name_lock_ws"):
+        kind="gend" if parsed.cmd=="name_lock_gend" else "ws"
+        locked=int(fl.startswith("-"))
+        with DB_LOCK:
+            if locked and kind=="ws" and os.path.isfile(NEW_YEAR_DB_PATH):
+                with closing(sqlite3.connect(NEW_YEAR_DB_PATH,timeout=8)) as event_db, event_db:
+                    if event_db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='event_players'").fetchone():
+                        event_db.execute("UPDATE event_players SET workshop_name='' WHERE user_id=?",(target_id,))
+            set_name_restriction(target_id,kind,locked,uid,reason)
+            if locked and kind=="gend":
+                db_exec("UPDATE users SET custom_genders='{}',gender_title='',gender_order='[]' WHERE user_id=?",(target_id,),commit=True)
+        label="кастомные гендерные названия" if kind=="gend" else "изменение названия Мастерской"
+        bot.reply_to(message,f"✅ Пользователю <code>{target_id}</code> {'запрещены' if locked and kind=='gend' else 'запрещено' if locked else 'разрешены' if kind=='gend' else 'разрешено'} {label}."+(" Названия сброшены до стандартных." if locked else ""),parse_mode="HTML")
+        return
+
     locked = 1 if fl.startswith("-") or fl.lower().startswith("-corp_name") else 0
     set_name_restriction(target_id, "corp", locked, int(uid), reason)
 
@@ -29833,6 +31197,10 @@ def _handle_start_payload(message, payload: str) -> bool:
     uid = int(message.from_user.id)
     payload = str(payload or "").strip()
 
+    if payload=="report":
+        handle_report_command(message)
+        return True
+
     balance_match = re.fullmatch(r"lab_balance_(\d+)", payload)
     if balance_match:
         owner_id = int(balance_match.group(1))
@@ -29845,6 +31213,33 @@ def _handle_start_payload(message, payload: str) -> bool:
 
     if payload in ("settings", "settings_profile"):
         handle_settings_command(message, from_profile=payload == "settings_profile")
+        return True
+
+    if payload == "ny_workshop":
+        if message.chat.type=="private":
+            if _bw_feature_available("ny_workshop"):
+                _bw_workshop_command(message,Parsed("Моя мастерская",False,None,"ny_my_workshop",""))
+            else:
+                bot.reply_to(message,_command_hint("🎄 Новогоднее событие сейчас недоступно."))
+        return True
+
+    card_match=re.fullmatch(r"ny_card_([0-9a-z]{1,13})_([0-9a-z]{1,13})_([0-9a-z]{1,13})",payload)
+    if card_match:
+        viewer,owner,gift_id=(int(x,36) for x in card_match.groups())
+        if (message.chat.type!="private" or uid!=viewer or not _bw_live_sender(message)
+                or is_bot_banned(uid) or _account_deleted(uid)
+                or not all(0<x<=2**63-1 for x in (viewer,owner,gift_id))):
+            return True
+        set_pm_opened(uid,1)
+        with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+            result=(event.inventory_image(uid,owner,gift_id,private=True) if event is not None
+                    and _bw_inventory_allowed(uid,owner,event,private=True) else None)
+        if result is None:
+            bot.reply_to(message,"Карточка недоступна или Инвентарь скрыт.")
+        else:
+            path,caption=result
+            with Path(path).open("rb") as photo:
+                bot.send_photo(uid,photo,caption=premiumize_html_text(caption),parse_mode="HTML")
         return True
 
     if payload == "bw_stub":
@@ -30567,7 +31962,7 @@ def _labui_parse(data: str):
     except Exception:
         return None, None
 
-#           ДОСЬЕ: переход к открытому балансу или своему балансу в ЛС
+#           ДОСЬЕ
 def _lab_balance_button(owner_id: int, *, public: bool = False):
     hb, _ = get_privacy_flags(int(owner_id))
     if hb:
@@ -31547,6 +32942,8 @@ def _schedule_autodelete_message(chat_id: int, message_id: int, source: str):
     )
 
 def _is_text_command_message_for_autodelete(message) -> bool:
+    if not _bw_forward_allowed(message):
+        return False
     txt = ((getattr(message, "text", None) or getattr(message, "caption", None) or "")).strip()
     if not txt:
         return False
@@ -31914,6 +33311,48 @@ def _autodelete_settings_keyboard(chat_id: int, chat_type: str, rights=None, *, 
             keyboard.row(_ikb("❰  к авто функциям", callback_data=f"BWA:{int(chat_id)}:open"))
     return keyboard if keyboard.keyboard else None
 
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("BWF:"))
+def cb_bw_phrases(cq):
+    match = re.fullmatch(r"BWF:([yn]):([0-9a-f]{16})", cq.data or "")
+    message = getattr(cq, "message", None)
+    actor = getattr(cq, "from_user", None)
+    chat = getattr(message, "chat", None)
+    if not match or not chat or not actor or not getattr(message, "message_id", 0):
+        bot.answer_callback_query(cq.id)
+        return
+    cid, mid = int(chat.id), int(message.message_id)
+    expired = "Запрос уже закрыт. Откройте настройку ещё раз."
+    with DB_LOCK:
+        request = _BW_PHRASE_REQUESTS.get(cid, {}).get(mid)
+    if not request or request[1] != match[2]:
+        bot.answer_callback_query(cq.id, expired)
+        return
+    uid, _, from_profile = request
+    if actor.id != uid:
+        bot.answer_callback_query(cq.id, "Выбрать может только автор запроса.")
+        return
+    if not _bw_auto_allowed(message, "bot_phrases", actor=actor):
+        bot.answer_callback_query(cq.id, "Настройка недоступна.")
+        return
+
+    with DB_LOCK:
+        requests = _BW_PHRASE_REQUESTS.get(cid)
+        valid = bool(requests and requests.get(mid) == request)
+        if valid:
+            if match[1] == "y":
+                _bw_set_auto(cid, "bot_phrases", True, confirmed=True)
+            else:
+                requests.pop(mid)
+                if not requests:
+                    _BW_PHRASE_REQUESTS.pop(cid, None)
+    if not valid:
+        bot.answer_callback_query(cq.id, expired)
+        return
+    text, kb = _bw_phrase_panel(chat, uid, from_profile)
+    limited_edit_message_text(text=text, chat_id=cid, msg_id=mid, parse_mode="HTML",
+                              reply_markup=kb, disable_web_page_preview=True)
+    bot.answer_callback_query(cq.id)
+
 @bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("BWA:"))
 def cb_bw_automation(cq):
     message = getattr(cq, "message", None)
@@ -31940,6 +33379,9 @@ def cb_bw_automation(cq):
         if match[3]:
             cmd = {"layout": "layout_auto", "phrases": "bot_phrases",
                    "commands": "layout_commands"}[match[3]]
+            if cmd == "bot_phrases" and match[4] == "1":
+                _bw_ask_phrases(message, uid, edit=True)
+                return
             _bw_set_auto(cid, cmd, match[4] == "1")
         text, kb = _bw_automation_panel(chat)
     limited_edit_message_text(
@@ -32688,10 +34130,20 @@ def _timer_validate_body_command(cmd_text: str, user_id: int = 0, chat_id: int =
         return False, _command_hint_text('Неверный формат команды. Я вас не понимаю')
 
     parsed = parse_message_as_command(raw)
-    if not parsed:
+    if not parsed or (parsed.cmd in 
+                      (_BW_STAT_COMMANDS | _BW_EVENT_GAME_COMMANDS | _BW_EVENT_CALC_COMMANDS)
+                      and not _bw_feature_available(parsed.cmd)):
         return False, _command_hint_text('Команда для таймера не распознана')
 
     uid = int(user_id or 0)
+    if parsed.cmd in _BW_EVENT_ADMIN_COMMANDS:
+        return False, _command_hint_text('Эта команда не может быть выполнена таймером')
+    if parsed.cmd=="ny_santa_top_chat" and int(chat_id or 0)>0:
+        return False, _command_hint(_command_chat_scope_text('group'))
+    if parsed.cmd == "modules":
+        if uid > 0 and int(chat_id or 0) == uid and is_creator(uid):
+            return True, ""
+        return False, _command_hint_text('Эта команда не может быть выполнена таймером')
     if parsed.cmd in _BW_ADMIN_ACTIONS:
         if not _bw_feature_available(parsed.cmd):
             return False, _command_hint_text('Команда для таймера не распознана')
@@ -32717,7 +34169,7 @@ def _timer_validate_body_command(cmd_text: str, user_id: int = 0, chat_id: int =
         "timer_add_rel", "timer_add_abs", "timer_add_cycle",
         "timer_delete", "timer_clear_all", "timer_list",
         *_BW_ADMIN_VIEWS,
-        "reload", "file_id", "layout_translate",
+        "users_reload", "reload", "file_id", "layout_translate",
         "quote_create", "quote_group",
         "owner", "owner_remove", "my_owner", "my_owner_remove",
         "agent", "agent_remove", "agents_panel",
@@ -32998,14 +34450,30 @@ def _execute_timer_command_text(user_id: int, chat_id: int, command_text: str):
             raise
         return
 
+    if parsed.cmd in _BW_EVENT_ADMIN_COMMANDS:
+        return
+
+    if parsed.cmd == "modules":
+        ok, _ = _timer_validate_body_command(cmd_text, user_id, chat_id)
+        if ok and not is_bot_banned(user_id) and not _account_deleted(user_id):
+            _bw_modules_request(int(user_id), update=parsed.args == "update")
+        return
+    
     if parsed.cmd in _BW_ADMIN_VIEWS or not _bw_feature_available(parsed.cmd):
         return
+    
     if parsed.cmd in _BW_ADMIN_ACTIONS:
         ok, reason = _timer_validate_body_command(cmd_text, user_id, chat_id)
         if not ok:
             _send_command_hint(int(chat_id), int(user_id), reason)
             return
-    if parsed.cmd in ("reload", "file_id", "layout_translate", "quote_create", "quote_group"):
+    if parsed.cmd in (
+                      "users_reload", 
+                      "reload", 
+                      "file_id", 
+                      "layout_translate", 
+                      "quote_create", "quote_group"
+                      ):
         return
 
     if int(chat_id) != int(user_id) and _skip_group_corp_request_command(parsed.cmd, user_id):
@@ -33415,10 +34883,21 @@ def _promo_make_random_code() -> str:
         return f"{num}{left}¦{num}{right}"
     return f"{left}{right}{num}"
 
+def _promo_season_active():
+    current = _bw_current_module(_BW_NEW_YEAR_MODULE)
+    if current:
+        try:
+            return current[1].status()["state"] == "active"
+        except Exception as exc:
+            send_error_report("promo: new_year_event", exc)
+    return False
+
 def _promo_make_random_bonuses() -> list[dict]: # случайные бонусы промокода
     bonuses = []
 
     choices = ["res", "mat", "points", "skill"]
+    if _promo_season_active():
+        choices.extend(("holly", "parts"))
     random.shuffle(choices)
 
     for kind in choices[: random.randint(1, 5)]:
@@ -33439,6 +34918,12 @@ def _promo_make_random_bonuses() -> list[dict]: # случайные бонус�
                 "kind": "points",
                 "ref_code": "",
                 "amount": random.choice([1, 2])
+            })
+        elif kind in ("holly", "parts"):
+            bonuses.append({
+                "kind": kind,
+                "ref_code": "",
+                "amount": random.randint(10, 100 if kind == "holly" else 20)
             })
         else:
             sk = random.choice(list(SKILLS.keys()))
@@ -33484,6 +34969,10 @@ def _promo_parse_bonus_line(line: str):
         kind = "res"
     elif key in {"биоматериал", "биоматериалы", "биоматериалов", "биоматер", "биомат", "маты", "бм"}:
         kind = "mat"
+    elif key in {"п", "падуб", "падуба", "падубы", "падубов"}:
+        kind = "holly"
+    elif key in {"д", "деталь", "детали", "деталей"}:
+        kind = "parts"
     else:
         return None
     return {"kind": kind, "ref_code": "", "amount": int(number)}
@@ -33573,7 +35062,8 @@ def _promo_create_bonus_help_text() -> str:
         "очков навыка n\n"
         "био-ресурсы n\n"
         "био-материалы n\n"
-        "</blockquote>\n"
+        + ("падуб (п) n\nдетали (д) n\n" if _promo_season_active() else "")
+        + "</blockquote>\n"
         "Пример:\n"
         "<code>/promocode_create постоянный TEST\n"
         "био-ресурсы 100\n"
@@ -33591,7 +35081,8 @@ def _promo_create_bonus_bad_format_text() -> str:
         "очков навыка n\n"
         "био-ресурсы n\n"
         "био-материалы n\n"
-        "</blockquote>"
+        + ("падуб n\nдетали n\n" if _promo_season_active() else "")
+        + "</blockquote>"
     )
 
 def _promo_parse_create_message(message_text: str, user_id: int = 0):
@@ -33705,6 +35196,11 @@ def _promo_parse_create_message(message_text: str, user_id: int = 0):
         b = _promo_parse_bonus_line(line)
         if not b or int(b["amount"]) <= 0:
             return None, _promo_create_bonus_bad_format_text()
+        if b["kind"] in ("holly", "parts"):
+            if not _promo_season_active():
+                return None, "📑 Падуб и Детали можно добавлять в промокоды только во время активного новогоднего события."
+            if int(b["amount"]) > 9223372036854775807:
+                return None, "📑 Сумма сезонной награды превышает технический предел."
         bonuses.append(b)
 
     return {
@@ -33965,7 +35461,9 @@ def _promo_fetch_all_rows():
         pass
 
     return db_all(
-        "SELECT p.*, EXISTS(SELECT 1 FROM promo_uses u WHERE u.promo_id=p.promo_id) AS has_uses, COALESCE(m.is_template,0) AS is_template, COALESCE(m.template_used,0) AS template_used, "
+        "SELECT p.*, EXISTS(SELECT 1 FROM promo_uses u WHERE u.promo_id=p.promo_id) AS has_uses, "
+        "(SELECT COUNT(*) FROM promo_uses u WHERE u.promo_id=p.promo_id) AS used_count, "
+        "COALESCE(m.is_template,0) AS is_template, COALESCE(m.template_used,0) AS template_used, "
         "COALESCE(m.published_at,0) AS published_at, COALESCE(m.duration_sec,0) AS duration_sec, "
         "COALESCE(m.source,'command') AS source FROM promo_codes p LEFT JOIN promo_meta m USING(promo_id) "
         "ORDER BY p.created_at DESC, p.promo_id DESC"
@@ -34097,6 +35595,7 @@ def render_promocode_list_text(page: int, time_user_id: int = 0) -> tuple[str, O
         bonus_txt = "\n".join(bonus_parts).strip()
         marks = ("🎫" if r["is_template"] else "") + ("🈵" if r["template_used"] else "") + ("📰" if r["published_at"] else "")
         lines.append(f"{marks}{idx}| <code>{h(r['code'])}</code> - {status_txt}")
+        lines.append(f"Использований: {int(r['used_count'])}")
         if bonus_txt:
             lines.append(bonus_txt)
 
@@ -34215,29 +35714,47 @@ def _promo_apply_to_user(code: str, user_id: int) -> tuple[bool, str]:
     if not bonuses:
         return False, "📑 Это промокод пустышка."
 
-    with DB_LOCK:
+    op_id = None
+    seasonal_error = ""
+    settled = False
+    season_pending = False
+    with _bw_using(_BW_NEW_YEAR_MODULE) as event, DB_LOCK:
         c = conn.cursor()
         try:
-            c.execute("BEGIN IMMEDIATE")
             fresh = c.execute(
                 "SELECT p.*, COALESCE(m.is_template,0) AS is_template FROM promo_codes p "
                 "LEFT JOIN promo_meta m USING(promo_id) WHERE p.promo_id=?", (promo_id,)
             ).fetchone()
             if not fresh:
-                conn.rollback()
                 return False, "📑 Промокод не найден."
             if fresh["is_template"]:
-                conn.rollback()
                 return False, "🎫 Это шаблон промокода. Активация станет доступна после публикации."
             if not fresh["is_permanent"] and int(fresh["expires_ts"] or 0) <= int(now_ts()):
-                conn.rollback()
                 return False, "📑 Срок действия промокода истёк."
             if c.execute("SELECT 1 FROM promo_uses WHERE promo_id=? AND user_id=?", (promo_id,int(user_id))).fetchone():
-                conn.rollback()
                 return False, "📑 Вы уже использовали этот промокод."
             bonuses = c.execute("SELECT kind,ref_code,amount FROM promo_bonuses WHERE promo_id=? ORDER BY bonus_id",
                                 (promo_id,)).fetchall()
-            for b in bonuses:
+            ordinary = [b for b in bonuses if int(b["amount"] or 0)>0 and
+                        (b["kind"] in ("res", "mat", "points") or (b["kind"]=="skill" and b["ref_code"] in SKILLS))]
+            seasonal = [b for b in bonuses if int(b["amount"] or 0)>0 and b["kind"] in ("holly","parts")]
+            if seasonal:
+                if event is None:
+                    seasonal_error = "🎄⚠️ Модуль новогоднего события недоступен."
+                else:
+                    try:
+                        holly = sum(int(b["amount"]) for b in seasonal if b["kind"]=="holly")
+                        parts = sum(int(b["amount"]) for b in seasonal if b["kind"]=="parts")
+                        op_id, seasonal_error = event.prepare_promo_reward(int(user_id), holly, parts)
+                    except Exception as exc:
+                        send_error_report("promo: prepare new_year reward", exc)
+                        seasonal_error = "🎄 Сезонные награды временно недоступны."
+            if not ordinary and not op_id:
+                if seasonal_error:
+                    return False, _RequiredCommandNotice("📑 " + seasonal_error + "\nПромокод не использован.")
+                return False, "📑 Это промокод пустышка."
+            c.execute("BEGIN IMMEDIATE")
+            for b in ordinary:
                 kind = str(b["kind"] or "")
                 ref = str(b["ref_code"] or "")
                 amt = int(b["amount"] or 0)
@@ -34261,6 +35778,9 @@ def _promo_apply_to_user(code: str, user_id: int) -> tuple[bool, str]:
                 "INSERT INTO promo_uses(promo_id, user_id, used_at) VALUES (?,?,?)",
                 (promo_id, int(user_id), int(now_ts()))
             )
+            if op_id:
+                c.execute("INSERT INTO bot_runtime_settings(key,value) VALUES (?,?)",
+                          ("event:new_year:promo:"+op_id, str(int(user_id))))
             conn.commit()
         except Exception:
             conn.rollback()
@@ -34270,16 +35790,29 @@ def _promo_apply_to_user(code: str, user_id: int) -> tuple[bool, str]:
                 c.close()
             except Exception:
                 pass
+            if op_id:
+                try:
+                    settled = event.settle_promo_reward(op_id)
+                except Exception as exc:
+                    season_pending = True
+                    send_error_report("promo: settle new_year reward", exc)
 
     _recalc_derived(int(user_id))
     pretty_parts = []
     for b in bonuses:
+        if b not in ordinary and not (settled and b in seasonal):
+            continue
         bt = _promo_bonus_to_text(b)
         if bt:
             pretty_parts.append(bt)
+    if seasonal_error:
+        pretty_parts.append("🎄 Сезонные награды не начислены: " + seasonal_error)
+    elif season_pending or (op_id and not settled):
+        pretty_parts.append("🎄 Начисление сезонных наград зарегистрировано. Оно завершится автоматически после восстановления модуля.")
     pretty = "\n".join(pretty_parts).strip()
     return True, f"🎁 Промокод <code>{h(row['code'])}</code> активирован.\n{pretty}"
 
+# ===== ===== ФОРМУЛА ЗАРАЕНИЯ ==== =====
 # расчёт коэффициентов
 INFECT_BOUND_K = 30 # коэффициент масштаба
 INFECT_BOUND_BETA = 0.7 # коэффициент кривизны
@@ -35457,26 +36990,31 @@ def _execute_upgrade(uid: int, code: str, steps: int):
     return True, text, final_lvl
 
 def _execute_upgrade_by_skill_point(uid: int, code: str):
-    ensure_lab_exists(int(uid))
-    if code not in SKILLS:
-        return False, "📑 Навык не найден.", None
+    with DB_LOCK:
+        ensure_lab_exists(int(uid))
+        if code not in SKILLS:
+            return False, "📑 Навык не найден.", None
 
-    row = db_one("SELECT COALESCE(skill_points,0) AS sp FROM labs WHERE user_id=?", (int(uid),))
-    sp = int(row["sp"] or 0) if row else 0
-    if sp <= 0:
-        return False, "📝 У вас нет очков навыка.", None
+        row = db_one("SELECT COALESCE(skill_points,0) AS sp FROM labs WHERE user_id=?", (int(uid),))
+        sp = int(row["sp"] or 0) if row else 0
+        if sp <= 0:
+            return False, "📝 У вас нет очков навыка.", None
 
-    skill = SKILLS[code]
-    col = skill["col"]
-    cur_row = db_one(f"SELECT COALESCE({col},1) AS v FROM labs WHERE user_id=?", (int(uid),))
-    cur = int(cur_row["v"] or 1) if cur_row else 1
-    final_lvl = cur + 1
+        skill = SKILLS[code]
+        col = skill["col"]
+        cur_row = db_one(f"SELECT COALESCE({col},1) AS v FROM labs WHERE user_id=?", (int(uid),))
+        cur = int(cur_row["v"] or 1) if cur_row else 1
+        final_lvl = cur + 1
 
-    db_exec(
-        f"UPDATE labs SET {col}=COALESCE({col},1)+1, skill_points=CASE WHEN COALESCE(skill_points,0)>0 THEN skill_points-1 ELSE 0 END WHERE user_id=?",
-        (int(uid),),
-        commit=True
-    )
+        changed = db_exec(
+            f"UPDATE labs SET {col}=COALESCE({col},1)+1, skill_points=skill_points-1 "
+            "WHERE user_id=? AND COALESCE(skill_points,0)>0",
+            (int(uid),),
+            commit=True
+        )
+
+        if changed != 1:
+            return False, "📝 У вас нет очков навыка.", None
     _recalc_derived(int(uid))
 
     extra_lines = ""
@@ -35570,6 +37108,9 @@ CALC_CHANCE_MODE_ALIASES = {"шанс", "шанса", "шансы", "шансо�
 CALC_BUFF_MODE_ALIASES = {"усиление", "усиления", "усилений", "кс", "кус"}
 CALC_EXP_MODE_ALIASES = {"опыт", "опыта", "о", "ко"}
 CALC_DUEL_MODE_ALIASES = {"дуэль", "дуэли", "д", "кдл"}
+CALC_GIFT_MODE_ALIASES = {"подарков", "подарка"}
+
+CALC_ROOM_ALIASES = {"цех": "F", "склад": "W", "саб": "S"}
 
 CALC_CHANCE_METRIC_ALIASES = {
     "заражения": "INFECT", "заражение": "INFECT", "зар": "INFECT",
@@ -35864,10 +37405,83 @@ def _inline_infect_desc(req: dict, *, target_label: str = "") -> str:
     }.get(mode, "объекта")
     return f"Провести {_attempts_phrase_acc(cnt)} заражения {mode_txt}"
 
-def _inline_calc_req_from_query(query: str):
+def _calc_new_year_request(text, *, inline=False):
+    """Разобрать только сезонные варианты существующего калькулятора, сохраняя перенос строки."""
+    head,sep,body=str(text or "").strip().partition("\n")
+    tokens=head.split()
+    if not tokens:
+        return None
+    first=tokens[0].casefold()
+    rest=tokens[1:]
+    prefix=[tokens[0]]
+    explicit=True
+    if first=="кп":
+        kind="calc_gift"
+    elif first in ("к", "калькулятор"):
+        if not rest:
+            return None
+        mode=rest[0].casefold()
+        if mode in CALC_GIFT_MODE_ALIASES:
+            kind="calc_gift"
+            prefix.append(rest.pop(0))
+        else:
+            kind="calc_room"
+            if mode in CALC_UPGRADE_MODE_ALIASES or mode in ("ку","кпк"):
+                prefix.append(rest.pop(0))
+    elif first in ("ку","кпк") or (inline and first in CALC_UPGRADE_MODE_ALIASES):
+        kind="calc_room"
+    elif inline and first in CALC_GIFT_MODE_ALIASES:
+        kind="calc_gift"
+    elif inline:
+        kind="calc_room"
+        explicit=False
+        rest=tokens
+        prefix=[]
+    else:
+        return None
+    if kind=="calc_room":
+        if not rest:
+            return None
+        room=CALC_ROOM_ALIASES.get(rest[0].casefold().replace(".",""))
+        if room is None:
+            return None
+        prefix.append(rest[0])
+        rest=[room]+rest[1:]
+    args=" ".join(rest)
+    if sep:
+        args+="\n"+body
+    return kind,args,_calc_join_prefix(prefix),explicit
+
+def _calc_new_year_payload(kind,args,*,inline=False,uid=None):
+    with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+        if event is None:
+            return None
+        balance_uid = uid if kind=="calc_room" and uid is not None and not _bw_workshop_privacy(uid,event)[0] else None
+        return event.calculator(kind,args,inline=inline,user_id=balance_uid)
+
+def _inline_calc_req_from_query(query: str, *, uid=None):
     raw = (query or "").strip()
     if not raw:
         return None
+
+    seasonal=_calc_new_year_request(raw,inline=True)
+    if seasonal is not None:
+        kind,args,prefix,explicit=seasonal
+        result=_calc_new_year_payload(kind,args,inline=True,uid=uid)
+        if result is None:
+            return None
+        calc_text,hint=result
+        if calc_text is None and not explicit:
+            return None
+        title="Калькулятор подарков" if kind=="calc_gift" else "Калькулятор улучшения"
+        return {
+            "kind":kind,
+            "ready":calc_text is not None,
+            "title":title,
+            "desc":"Расчёты выполнены" if calc_text is not None else "Введите параметры расчёта",
+            "text":calc_text if calc_text is not None else _calc_inline_error_text(title,_calc_quote_block(hint)),
+            "reply_markup":None if calc_text is not None else _calc_inline_hint_keyboard(prefix),
+        }
 
     toks_raw = raw.split()
     toks = [t.lower() for t in toks_raw]
@@ -36309,6 +37923,16 @@ def handle_calc_command(message, parsed: Parsed):
             return
         _emit(_calc_inline_error_text("calc", hint_text))
 
+    if parsed.cmd in _BW_EVENT_CALC_COMMANDS:
+        result=_calc_new_year_payload(parsed.cmd,parsed.args,uid=uid)
+        if result is not None:
+            text,hint=result
+            if text is not None:
+                _emit(text)
+            else:
+                _emit_err(_calc_quote_block(hint))
+        return
+
     parts = (parsed.args or "").strip().split()
 
     mode = "UPG"
@@ -36720,11 +38344,33 @@ def handle_balance_command(message, parsed: Optional[Parsed] = None):
         return
     bot.reply_to(message, render_balance(target_id), disable_web_page_preview=True)
 
+def _bw_event_balance_lines(user_id, *, with_farm_hint=False):
+    lines = []
+    farm_hint = ""
+    current = _bw_current_module(_BW_NEW_YEAR_MODULE)
+    if current:
+        try:
+            event = current[1]
+            if with_farm_hint and event.status()["state"]=="active" and event.user_preferences(user_id)[0]:
+                farm_hint = " | <code>Ферма</code>"
+            amounts = event.bot_balance_amounts() if user_id == BOT_ID else event.balance_amounts(user_id)
+            if amounts is not None:
+                holly, parts = amounts
+                lines = [
+                    f"☘️ {_fmt_k(holly)} {_ru_form(holly, 'падуб', 'падуба', 'падубов')}",
+                    f"🧩 {_fmt_k(parts)} {_ru_form(parts, 'деталь', 'детали', 'деталей')}",
+                ]
+        except Exception as exc:
+            send_error_report("render_balance: new_year_event", exc)
+    return lines, farm_hint
+
 def render_balance(user_id: int, *, view: str = "", cost: int = 0,
-                   before=None, debit=None, spent_sp_from=None) -> str:
+                   before=None, debit=None, spent_sp_from=None, create_lab=True) -> str:
     user_id = int(user_id)
+
     if not view:
-        ensure_lab_exists(user_id)
+        if create_lab:
+            ensure_lab_exists(user_id)
     elif view != "profile" and user_id != BOT_ID and (not main_game_enabled(user_id) or not is_lab_active(user_id)):
         return ""
 
@@ -36737,7 +38383,7 @@ def render_balance(user_id: int, *, view: str = "", cost: int = 0,
     skill_points = int(row["sp"] if row else 0)
 
     if view:
-        if not row or int(row["hb"] or 0):
+        if (row and int(row["hb"] or 0)) or (not row and view != "profile"):
             return ""
         current = (all_bio_res, all_bio_mater, skill_points)
         if before is not None:
@@ -36786,9 +38432,13 @@ def render_balance(user_id: int, *, view: str = "", cost: int = 0,
                 + "</blockquote>"
             )
 
-        # Цитата формируется здесь, без внешних обёрток и пустых строк внутри.
         if view == "profile":
-            return "\n<blockquote>💰 На счету:\n" + "\n".join(items) + "</blockquote>"
+            event_items, _ = _bw_event_balance_lines(user_id)
+            if row:
+                items[2:2] = event_items
+            else:
+                items = event_items
+            return ("\n<blockquote>💰 На счету:\n" + "\n".join(items) + "</blockquote>") if items else ""
 
         if view in ("preview", "remaining"):
             title = "Ваш баланс" if view == "preview" else "У вас осталось"
@@ -36822,12 +38472,15 @@ def render_balance(user_id: int, *, view: str = "", cost: int = 0,
         pts_word = _ru_form(skill_points, "очко навыка", "очка навыка", "очков навыка")
         pts_line = f"🔹 {_fmt_k(skill_points)} {pts_word}\n"
 
+    event_items, farm_hint = _bw_event_balance_lines(user_id, with_farm_hint=True)
+    event_lines = "".join(line + "\n" for line in event_items)
     return (
-        f"Баланс <b>{who}</b>:\n"
-        f"🧬 {_fmt_k(all_bio_res)} {res_word}\n"
+        f"<b>Баланс {who}</b>:\n"
+        f"<blockquote expandable>🧬 {_fmt_k(all_bio_res)} {res_word}\n"
         f"💊 {_fmt_k(all_bio_mater)} {mat_word}\n"
-        f"{pts_line}"
-        f"💬 Запасы можно пополнить командой \"<code>Синтез</code>\""
+        f"{event_lines}{pts_line}"
+        "</blockquote>"        
+        f"💬 Запасы можно пополнить командой \"<code>Синтез</code>{farm_hint}\""
     )
 
 def _balui_data(uid: int, act: str, extra: str = "") -> str:
@@ -36855,6 +38508,21 @@ def synth_left_seconds(uid: int) -> int:
     last_ts = int(row["t"] if row else 0)
     left = (last_ts + SYNTH_COOLDOWN_SEC) - now_ts()
     return int(left) if left > 0 else 0
+
+def _bw_append_farm_button(kb, uid, event=None):
+    if event is None:
+        current = _bw_current_module(_BW_NEW_YEAR_MODULE)
+        event = current[1] if current else None
+    if event is not None:
+        try:
+            btn = event.farm_button(int(uid))
+            if btn is not None:
+                if kb is None:
+                    kb = InlineKeyboardMarkup()
+                kb.row(btn)
+        except Exception as exc:
+            send_error_report("kb_balance: new_year_event", exc)
+    return kb
 
 def kb_balance_self(uid: int) -> Optional[InlineKeyboardMarkup]:
     kb = InlineKeyboardMarkup()
@@ -36884,6 +38552,7 @@ def kb_balance_self(uid: int) -> Optional[InlineKeyboardMarkup]:
     if synth_left_seconds(uid) <= 0:
         kb.add(_ikb_premium_counter("⚗️", "Синтез", callback_data=_balui_data(uid, "S")))
 
+    kb = _bw_append_farm_button(kb, int(uid))
     kb = _append_balance_return_buttons(kb, int(uid))
 
     return kb if getattr(kb, "keyboard", None) else None
@@ -36891,7 +38560,7 @@ def kb_balance_self(uid: int) -> Optional[InlineKeyboardMarkup]:
 def kb_balance_after_synth(uid: int) -> Optional[InlineKeyboardMarkup]:
     state = get_balance_chain_state(int(uid))
     if state and str(state.get("chain_kind") or "") == BALCHAIN_UPGRADE:
-        return _kb_balance_upgrade_actions(int(uid), state, from_synth=True)
+        return _bw_append_farm_button(_kb_balance_upgrade_actions(int(uid), state, from_synth=True), int(uid))
 
     kb = InlineKeyboardMarkup()
 
@@ -36902,6 +38571,7 @@ def kb_balance_after_synth(uid: int) -> Optional[InlineKeyboardMarkup]:
     if synth_left_seconds(uid) <= 0:
         kb.add(_ikb_premium_counter("⚗️", "Синтез", callback_data=_balui_data(uid, "S")))
     
+    kb = _bw_append_farm_button(kb, int(uid))
     kb = _append_balance_return_buttons(kb, int(uid))
 
     return kb if getattr(kb, "keyboard", None) else None
@@ -37475,7 +39145,7 @@ def synth_attempt(uid: int) -> str:
     )
 
     text = (
-        f"⚗️ СИНТЕЗ ЗАВЕРШЁН! Получено 💊 +{bio_mater} = ( {base_value} + {synth_bonus} ) × {cof_rost}\n\n"
+        f"⚗️ <b>СИНТЕЗ ЗАВЕРШЁН!</b> Получено 💊 +{bio_mater} = ( {base_value} + {synth_bonus} ) × {cof_rost}\n\n"
         f"🔺 Коэффициент роста: {cof_rost}"
     )
     if main_game_enabled(uid):
@@ -38306,7 +39976,7 @@ def handle_autoanswer_toggle(message, cmd: str):
         return
 
 # COMMANDS
-@bot.message_handler(commands=["start"])
+@bot.message_handler(commands=["start"], func=_bw_forward_allowed)
 def cmd_start(message):
     try:
         chat_type = (getattr(getattr(message, "chat", None), "type", "") or "").lower()
@@ -38367,11 +40037,13 @@ def on_new_chat_members(message):
         bot_id = getattr(_me, "id", None) if "_me" in globals() else None
         if bot_id and any(getattr(u, "id", 0) == bot_id for u in (message.new_chat_members or [])):
             sync_chat_admins(message.chat.id)
+            _bw_new_year_intro_active=_bw_new_year_intro()
             txt = (
                 f"✅ Я так рад, что меня добавили. Я - бот для игры заражений, {h(BOT_TITLE)}.\n"
                 f"🔬Для вашего удобства в пользовании ботом, рекомендую ознакомиться со "
                 f'{bot_feature_link("списком всех команд", URL_COMMANDS)}.\n\n'
-                "⚪️ В целях безопасности от спама и стабильной работы бота во время высокой нагрузки по умолчанию установлен лимит на ответ в 1-3 секунды.\n"
+                + (_bw_new_year_intro_active+"\n\n" if _bw_new_year_intro_active else "")
+                + "⚪️ В целях безопасности от спама и стабильной работы бота во время высокой нагрузки по умолчанию установлен лимит на ответ в 1-3 секунды.\n"
                 "❗Для более корректной работы команд и обновления списков чата, рекомендую выдать мне приписку администратора. Права администратора выдавать не обязательно.\n\n"
                 f'Остались вопросы? Можете обратиться в {bot_feature_link("наш официальный чат техподдержки", URL_SUPPORT_CHAT)}.'
             )
@@ -38465,11 +40137,15 @@ def on_my_chat_member_update(update):
 
         if chat_type in ("group", "supergroup"):
             if status in ("left", "kicked"):
+                if _chat_archive_active_generation(chat_id) and not db_one("SELECT 1 FROM bot_group_chats WHERE chat_id=?",(chat_id,)):
+                    return
+
                 remember_bot_group_chat(chat_id, title=chat_title, chat_type=chat_type, is_active=0)
                 try:
                     db_exec("DELETE FROM chat_members WHERE chat_id=?", (chat_id,), commit=True)
                 except Exception:
                     pass
+
                 try:
                     db_exec(
                         "UPDATE users SET notify_chat_id=0, notify_off=0 WHERE notify_chat_id=?",
@@ -39715,56 +41391,20 @@ def cb_corpui(cq):
         except Exception:
             pass
 
-@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(f"{TOPUI_TAG}:"))
-def cb_topui(cq):
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(
+    (f"{TOPUI_TAG}:", "RPS:", "RPSP:", "RPSF:", "MST:")
+))
+def cb_statistic(cq):
     try:
-        info = _topui_parse(cq.data or "")
-        if not info:
-            bot.answer_callback_query(cq.id)
-            return
+        if (cq.data or "").startswith("MST:"):
+            return bot.answer_callback_query(cq.id)
+        with _bw_using("statistic.py") as stats:
 
-        if _main_game_callback_guard(cq, int(cq.from_user.id), edit_current=False):
-            return
-
-        kind = (info["kind"] or "").strip().upper()
-        chat_id = int(info["chat_id"] or 0)
-        limit = _top_limit_from_args(str(info["limit"] or 30))
-
-        if kind == "U":
-            text, rm = render_top_users(limit, chat_id)
-        elif kind == "D":
-            text, rm = render_top_diseases(limit, chat_id)
-        elif kind == "C":
-            text, rm = render_top_corps(limit, chat_id)
-        else:
-            bot.answer_callback_query(cq.id)
-            return
-
-        if cq.inline_message_id:
-            limited_edit_message_text(
-                text=text,
-                inline_id=cq.inline_message_id,
-                parse_mode="HTML",
-                reply_markup=rm,
-                disable_web_page_preview=True
-            )
-        elif cq.message:
-            limited_edit_message_text(
-                text=text,
-                chat_id=cq.message.chat.id,
-                msg_id=cq.message.message_id,
-                parse_mode="HTML",
-                reply_markup=rm,
-                disable_web_page_preview=True
-            )
-
-        bot.answer_callback_query(cq.id)
-    except Exception as e:
-        send_error_report("cb_topui", e)
-        try:
-            bot.answer_callback_query(cq.id)
-        except Exception:
-            pass
+            if stats is None:
+                return bot.answer_callback_query(cq.id)
+            return stats.callback(cq)
+    except Exception as exc:
+        send_error_report("cb_statistic", exc)
 
 @bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(f"{AGENTSUI_TAG}:"))
 def cb_agents_panel_ui(cq):
@@ -40635,7 +42275,9 @@ def _profile_extra_lines(target, row, private, chat_id):
         for key, label in (("user_locked", "имя пользователя"),
                            ("lab_locked", "название лаборатории"),
                            ("pat_locked", "название патогена"),
-                           ("corp_locked", "название корпорации")):
+                           ("corp_locked", "название корпорации"),
+                           ("gend_locked", "кастомные гендерные названия"),
+                           ("ws_locked", "название Мастерской")):
             if locked[key]:
                 restrictions.append(label)
 
@@ -40667,7 +42309,10 @@ def _profile_card(viewer, target, private, chat_id, *, inline=False):
              f"• Имя: <b>{h(name)}</b>"]
     if show_id:
         lines.append(f"• <code>id{target}</code>")
-    lines.append(f"• Пол: {h(gender_label(target))}")
+    if target==BOT_ID:
+        lines.append("• Пол: Скайнэт на пенсии")
+    elif not row["is_bot"]:
+        lines.append(f"• Пол: {h(gender_label(target))}")
     if row["tg_deleted_at"]:
         day = datetime.fromtimestamp(int(row["tg_deleted_at"])).strftime("%d.%m.%Y")
         extra = [f"<b>⚰️ Мёртв с {day}</b>"]
@@ -40686,7 +42331,7 @@ def _profile_card(viewer, target, private, chat_id, *, inline=False):
     except (ZoneInfoNotFoundError, ValueError, OSError):
         lines.append("Часовой пояс: 🚧")
 
-    balance_text = render_balance(target, view="profile")
+    balance_text = render_balance(target, view="profile") if target==BOT_ID or not row["is_bot"] else ""
     if balance_text:
         lines.append(balance_text.lstrip("\n"))
 
@@ -40715,11 +42360,17 @@ def _profile_card(viewer, target, private, chat_id, *, inline=False):
         ))
 
     kb = InlineKeyboardMarkup()
+    if not row["tg_deleted_at"] and (target==BOT_ID or not row["is_bot"]):
+        with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+            if event is not None and _bw_inventory_allowed(viewer,target,event,private=private,inline=inline):
+                btn=event.inventory_button(viewer,target)
+                if btn is not None:
+                    kb.row(btn)
     if inline:
         url = _bot_pm_url()
         if own and url:
             kb.add(_ikb("⚙️ Параметры", url=url + "?start=settings_profile"))
-        return "\n".join(lines), kb if kb.keyboard else None
+        return "\n".join(lines), _bw_inline_plain_keyboard(kb) if kb.keyboard else None
     if own:
         controls = [_ikb(f"Пол: {gender_label(viewer, full=True)}",
                          callback_data=f"PRF:{viewer}:gender", style="primary")]
@@ -40821,6 +42472,24 @@ def handle_profile_command(message, parsed):
 
 @bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("PRF:"))
 def cb_profile(cq):
+    profile_return=re.fullmatch(r"PRF:([1-9][0-9]{0,18}):open:([1-9][0-9]{0,18})",cq.data or "")
+    if profile_return:
+        uid,owner=map(int,profile_return.groups())
+        message=getattr(cq,"message",None)
+        inline_id=getattr(cq,"inline_message_id",None)
+        if (uid!=int(cq.from_user.id) or owner>9223372036854775807 or getattr(cq.from_user,"is_bot",False)
+                or is_bot_banned(uid) or _account_deleted(uid) or (not inline_id and (not message
+                or message.chat.type not in ("private","group","supergroup")
+                or (message.chat.type=="private" and int(message.chat.id)!=uid)))):
+            _answer_command_hint(cq,_command_hint_text('Эта кнопка доступна автору команды'))
+            return
+        private=bool(not inline_id and message.chat.type=="private")
+        cid=0 if inline_id else int(message.chat.id)
+        text,kb=_profile_card(uid,owner,private,cid,inline=bool(inline_id))
+        bot.answer_callback_query(cq.id)
+        kwargs={"inline_id":inline_id} if inline_id else {"chat_id":cid,"msg_id":message.message_id}
+        limited_edit_message_text(text=text,reply_markup=kb,parse_mode="HTML",disable_web_page_preview=True,**kwargs)
+        return
     match = re.fullmatch(
         r"PRF:(\d+):(open|test|hideid|showid|showactivity|hideactivity|gender|status|ST_(?:AUTO|ON|BUSY|HIDE|INACTIVE|OFF))",
         cq.data or ""
@@ -40871,16 +42540,19 @@ def cb_profile(cq):
 
 # ПАРАМЕТРЫ БОТА
 _BOT_SETTING_NAMES = {
-    "1": "MTProto", "2": "Премиум эмодзи", "3": "AI", "4": "Zalgo"
+    "1": "MTProto", "2": "Премиум эмодзи", "3": "AI", "4": "Zalgo",
+    "5": "Коллекционные карточки"
 }
 
-_BOT_SETTING_KEYS = {"2": "premium_emoji", "4": "zalgo", "count": "char_count"}
+_BOT_SETTING_KEYS = {"2": "premium_emoji", "4": "zalgo", "5": "gift_collectibles_enabled",
+                     "count": "char_count"}
 _BOT_SETTING_ALIASES = {
     "1": "1", "мтпрото": "1", "mtproto": "1", "mpt": "1", "мтп": "1",
     "2": "2", "премэмодзи": "2", "прем эмодзи": "2", "премэ": "2",
     "prememoji": "2", "prem emoji": "2", "premj": "2",
     "3": "3", "ai": "3", "ии": "3",
     "4": "4", "залго": "4", "zalgo": "4",
+    "5": "5", "коллекционные карточки": "5", "5": "кк",
 }
 
 def bot_feature_link(label: str, url: str = "") -> str:
@@ -40903,11 +42575,214 @@ def render_bot_feature_stub() -> str:
         + "📑 Основной " + bot_feature_link("канал разработки бота", URL_DEV_CHANNEL)
     )
 
+# ==== СХЕМА МОДУЛЕЙ И ПЕРЕКЛЮЧАТЕЛИ ====
+def _bw_module_badge(row):
+    if not row["found"] or row["error"]:
+        reason = "Нет файла" if not row["found"] else "Ошибка"
+        if row["active"]:
+            reason += " · работает прежняя версия"
+        elif row["registered"] and not row["enabled"]:
+            reason += " · отключён"
+        return "error", reason
+    if not row["registered"]:
+        return "wait", "Пустой файл" if row["note"] == "пустой файл" else "Вне реестра"
+    if not row["enabled"]:
+        return "off", "Отключён вручную"
+    if not row["active"]:
+        return "wait", "Нужен перезапуск" if "перезапуск" in row["note"] else "Ожидает запуска"
+    if row["disk"] != row["running"]:
+        return "wait", "Работает прежняя версия"
+    calendar = row.get("calendar")
+    if calendar:
+        level = {"active": "on", "completed": "wait", "unavailable": "off"}[calendar["state"]]
+        return level, calendar["label"]
+    return "on", "Работает"
+
+def _bw_module_tree(state):
+    tree = {}
+    def put(path, kind, level, detail):
+        parts = path.split("/")
+        folder = tree
+        for part in parts[:-1]:
+            folder = folder.setdefault(part + "/", {})
+        folder[parts[-1]] = (kind, level, detail)
+
+    for row in state["modules"]:
+        put("modules/" + row["name"], "module" if row["registered"] else "code", *_bw_module_badge(row))
+    for item in state["resources"]:
+        problem = item["error"] or ("" if item["found"] else "Нет файла")
+        put(item["name"], "file", "error" if problem else "file", problem or "Ресурс")
+    put(Path(__file__).name, "code", "wait" if state["restart"] else "file",
+        "Нужен перезапуск" if state["restart"] else "Основной файл")
+
+    rows = []
+    def branch(title, folder, depth):
+        pos = len(rows)
+        rows.append(None)
+        count = 0
+        for label, child in sorted(folder.items(), key=lambda item: (
+                not isinstance(item[1], dict), item[0] != "modules/", item[0].casefold())):
+            if isinstance(child, dict):
+                count += branch(label, child, depth + 1)
+            else:
+                kind, level, detail = child
+                count += int(kind == "module")
+                rows.append((depth + 1, kind, label, level, detail))
+        desc = f"{count} " + _ru_form(count, "модуль", "модуля", "модулей")
+        rows[pos] = (depth, "folder", title, "folder", desc)
+        return count
+    branch("Bio War/", tree, 0)
+    return rows
+
+def _bw_module_image(rows):
+    from PIL import Image, ImageDraw, ImageFont
+    def font(size, bold=False):
+        for face in (("DejaVuSans-Bold.ttf", "segoeuib.ttf", "arialbd.ttf", "LiberationSans-Bold.ttf")
+                     if bold else ("DejaVuSans.ttf", "segoeui.ttf", "arial.ttf", "LiberationSans-Regular.ttf")):
+            try:
+                return ImageFont.truetype(face, size)
+            except OSError:
+                continue
+        raise OSError("Нет шрифта с кириллицей для схемы модулей")
+
+    normal, strong, small = font(30), font(31, True), font(26)
+    width, step = 1160, 64
+    height = 48 + step * len(rows)
+    if width + height > 10000:
+        raise ValueError("Схема слишком длинная для одной фотографии")
+    pic = Image.new("RGB", (width, height), "#16191e")
+    draw = ImageDraw.Draw(pic)
+    colors = {"on": "#71e4a9", "off": "#a0a7b3", "wait": "#ffce6a",
+              "error": "#ff918d", "file": "#9caabe", "folder": "#c3ccd8"}
+    def fit(title, available):
+        if strong.getlength(title) <= available:
+            return title
+        end = title[-8:]
+        while title and strong.getlength(title + "…" + end) > available:
+            title = title[:-1]
+        return title + "…" + end
+
+    for i, (depth, kind, title, level, detail) in enumerate(rows):
+        top = 24 + step * i
+        x, y = 40 + min(depth, 7) * 42, top + step // 2
+        folder = kind == "folder"
+        if i and depth == 1:
+            draw.line((36, top, width - 36, top), "#353a42", 2)
+        if folder:
+            gold = "#edbe68"
+            draw.line([(x, y+10), (x, y-12), (x+11, y-12), (x+16, y-7), (x+30, y-7), (x+30, y-2)], gold, 3)
+            draw.line([(x, y+11), (x+4, y-2), (x+33, y-2), (x+29, y+11), (x, y+11)], gold, 3)
+        elif kind == "file":
+            draw.rounded_rectangle((x+5, y-13, x+26, y+13), 3, outline="#8997aa", width=2)
+            for dy in (-5, 1, 7):
+                draw.line((x+10, y+dy, x+21, y+dy), "#8997aa", 2)
+        else:
+            for a, d in ((x+9, -8), (x+23, 8)):
+                draw.line([(a, y-8), (a+d, y), (a, y+8)], "#7eb5f9", 3)
+            draw.line((x+13, y+11, x+19, y-11), "#7eb5f9", 3)
+        right = width - 40
+        left = right - int(small.getlength(detail))
+        color = colors[level]
+        if level not in ("folder", "file"):
+            draw.ellipse((left-26, y-6, left-14, y+6), fill=color)
+        draw.text((right, y), detail, anchor="rm", fill=color, font=small)
+        draw.text((x+50, y), fit(title, left-x-100), anchor="lm", font=strong if folder else normal,
+                  fill="#fafbfc" if folder else "#e2e8ef")
+    stream = io.BytesIO()
+    stream.name = "modules.png"
+    pic.save(stream, "PNG")
+    stream.seek(0)
+    return stream
+
+def _bw_module_tabs(kb, uid, modules):
+    prefix = f"BSET:{int(uid)}:"
+    kb.row(
+        _raw_button_build("Модули", callback_data=prefix + "modules:menu",
+                          style="primary" if modules else None),
+        _raw_button_build("Параметры", callback_data=prefix + "open:menu",
+                          style=None if modules else "primary"),
+    )
+
+def _bw_module_token(name):
+    return hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
+
+def _bw_module_keyboard(uid, state):
+    kb = _bw_refresh_keyboard(uid, "modules")
+    marks = {"on": "🟢", "off": "⚪", "wait": "🟡", "error": "🔴"}
+    buttons = []
+    for row in state["modules"]:
+        if not row["registered"]:
+            continue
+        name = row["name"]
+        level, _ = _bw_module_badge(row)
+        action = "disable" if row["enabled"] else "enable"
+        spec = _BW_MODULES[name]
+        label = spec[4] if len(spec) > 4 else Path(name).stem
+        buttons.append(_ikb_premium_lead(
+            marks[level], label,
+            callback_data=f"BSET:{uid}:{action}:{_bw_module_token(name)}",
+            style={"on": "success", "error": "danger"}.get(level),
+        ))
+    for start in range(0, len(buttons), 3):
+        kb.row(*buttons[start:start + 3])
+    _bw_module_tabs(kb, uid, True)
+    return kb
+
+def _bw_settings_text(cq, uid, text, kb):
+    mid = cq.message.message_id
+    if not is_creator(uid):
+        return
+    if not getattr(cq.message, "photo", None):
+        limited_edit_message_text(text=text, chat_id=uid, msg_id=mid, parse_mode="HTML",
+                                  reply_markup=kb, disable_web_page_preview=True)
+        return
+    sent = bot.send_message(uid, text, parse_mode="HTML", reply_markup=kb,
+                            disable_web_page_preview=True)
+    if sent and sent.message_id != mid:
+        try:
+            bot.delete_message(uid, mid)
+        except Exception:
+            bot.edit_message_reply_markup(chat_id=uid, message_id=mid, reply_markup=None)
+
+def _bw_show_modules(cq, uid, state):
+    if not state or not is_creator(uid):
+        return
+    title = f"🎛️ <b>МОДУЛИ {h(BOT_TITLE)}</b>"
+    kb = _bw_module_keyboard(uid, state)
+    tree = _bw_module_tree(state)
+    try:
+        photo = _bw_module_image(tree)
+        media = InputMediaPhoto(photo, caption=premiumize_html_text(title),
+                                parse_mode="HTML", show_caption_above_media=True)
+        if is_creator(uid):
+            bot.edit_message_media(media=media, chat_id=uid, message_id=cq.message.message_id,
+                                   reply_markup=kb)
+        return
+    except Exception as exc:
+        if "message is not modified" in str(exc).lower():
+            return
+        send_error_report("modules.scheme", exc)
+    lines = [title, ""]
+    for row in state["modules"]:
+        _, detail = _bw_module_badge(row)
+        entry = f"{h(row['name'])} — {h(detail)}"
+        if sum(map(len, lines)) + len(entry) > 1700:
+            break
+        lines.append(entry)
+    lines.extend(("", "Схема недоступна. Полный отчёт — /modules"))
+    _bw_settings_text(cq, uid, "\n".join(lines), kb)
+
+_BW_PANEL_LOCK = threading.Lock()
+
+# === Панель настроек бота ===
 def bot_settings_screen(user_id: int, focus: str = ""):
     with _BOT_SETTINGS_LOCK:
         settings = dict(_BOT_SETTINGS)
     kb = InlineKeyboardMarkup()
     prefix = f"BSET:{int(user_id)}:"
+    has_new_year = _bw_new_year_file_present()
+    if focus=="5" and not has_new_year:
+        focus=""
     if focus in ("1", "3", "stub"):
         text = render_bot_feature_stub()
     elif focus == "2":
@@ -40922,7 +42797,7 @@ def bot_settings_screen(user_id: int, focus: str = ""):
             callback_data=prefix + "2:focus",
             style={"on": "success", "off": "danger", "auto": "primary"}[next_mode]
         ))
-    elif focus == "4":
+    elif focus in ("4", "5"):
         enabled = settings[_BOT_SETTING_KEYS[focus]] == "1"
         state = "включен" if enabled else "выключен"
         text = f'⚙️ Параметр "{_BOT_SETTING_NAMES[focus]}" {state}.'
@@ -40935,6 +42810,8 @@ def bot_settings_screen(user_id: int, focus: str = ""):
         text = f"⚙️ Параметры бота <b>{h(BOT_TITLE)}</b>\n\n"
         buttons = []
         for number, title in _BOT_SETTING_NAMES.items():
+            if number=="5" and not has_new_year:
+                continue
             value = settings.get(_BOT_SETTING_KEYS.get(number, ""), "0")
             enabled = value in ("1", "on")
             mark = "🔄️" if value == "auto" else ("⭕" if enabled else "❌")
@@ -40948,6 +42825,7 @@ def bot_settings_screen(user_id: int, focus: str = ""):
         text += f"⌂ | СПС: {system}\n<b>{bot_feature_link('Про переменные', URL_BOT_VARIABLES)}</b>"
         kb.row(*buttons)
         kb.row(_raw_button_build(system, callback_data=prefix + "count:menu"))
+        _bw_module_tabs(kb, user_id, False)
     if focus:
         kb.row(_raw_button_build("❰ К параметрам бота", callback_data=prefix + "open:menu"))
     return text, kb
@@ -40981,6 +42859,8 @@ def handle_bot_settings_command(message, parsed: Parsed):
         else:
             bot.reply_to(message, _command_hint_text('Неизвестный параметр. Используйте /bs + {номер параметра}', always_show=True))
             return
+    if focus=="5" and not _bw_new_year_file_present():
+        focus=""
     if focus in _BOT_SETTING_KEYS:
         try:
             bot_settings_toggle(_BOT_SETTING_KEYS[focus], value)
@@ -40990,52 +42870,6 @@ def handle_bot_settings_command(message, parsed: Parsed):
     text, kb = bot_settings_screen(uid, focus)
     bot.reply_to(message, text, parse_mode="HTML", reply_markup=kb,
                  disable_web_page_preview=True)
-
-@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(("RPS:", "RPSP:", "RPSF:")))
-def cb_rp_stats_settings(cq):
-    try:
-        parts = str(cq.data or "").split(":")
-        if len(parts) != 4 or not parts[1].isdigit() or not parts[3].isdigit():
-            bot.answer_callback_query(cq.id)
-            return
-        uid, operation, page = int(parts[1]), parts[2], int(parts[3])
-        if (
-            not cq.message or cq.message.chat.type != "private"
-            or int(cq.from_user.id) != uid or int(cq.message.chat.id) != uid
-            or is_bot_banned(uid)
-        ):
-            _answer_command_hint(cq, _command_hint_text('Эти настройки доступны только в личных сообщениях бота'), show_alert=True)
-            return
-        notice = ""
-        if operation.startswith("t"):
-            matches = [
-                key for key in _rp_stats_actions()
-                if hashlib.sha256(key.encode("utf-8")).hexdigest()[:16] == operation[1:]
-            ]
-            if len(matches) != 1:
-                _answer_command_hint(cq, _command_hint_text('Список действий изменился. Откройте настройки рп статистики заново'), show_alert=True)
-                return
-            _rp_stats_preferences(uid, "toggle", matches[0])
-        elif operation in ("all", "none", "random"):
-            _, random_mode = _rp_stats_preferences(uid, operation)
-            if operation == "random":
-                state = "включена. Да будет хаос!" if random_mode else "выключена. Просто выключена."
-                notice = f"🎲 Случайность статистики {state}"
-        elif operation != "page":
-            bot.answer_callback_query(cq.id)
-            return
-        text, kb = rp_stats_settings_screen(
-            uid, page,
-            from_settings=parts[0] in ("RPSP", "RPSF"),
-            from_profile=parts[0] == "RPSF"
-        )
-        bot.answer_callback_query(cq.id, text=notice, show_alert=False)
-        limited_edit_message_text(
-            text=text, chat_id=cq.message.chat.id, msg_id=cq.message.message_id,
-            parse_mode="HTML", reply_markup=kb, disable_web_page_preview=True
-        )
-    except Exception as e:
-        send_error_report("cb_rp_stats_settings", e)
 
 @bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("BSET:"))
 def cb_bot_settings(cq):
@@ -41052,18 +42886,42 @@ def cb_bot_settings(cq):
         ):
             _answer_command_hint(cq, _command_hint_text('Настройки доступны разработчику в ЛС бота', always_show=True), show_alert=True)
             return
-        if action not in ("open", "1", "2", "3", "4", "count") or view not in ("menu", "focus"):
+        if action in ("refresh", "modules", "enable", "disable"):
+            switch = None
+            if action in ("enable", "disable"):
+                names = [name for name in _BW_MODULES if _bw_module_token(name) == view]
+                if len(names) != 1:
+                    bot.answer_callback_query(cq.id, "Откройте /bs заново.")
+                    return
+                switch = (names[0], action == "enable")
+            elif ((action == "modules" and view != "menu")
+                  or (action == "refresh" and view not in ("modules", "report"))):
+                bot.answer_callback_query(cq.id)
+                return
+            bot.answer_callback_query(cq.id)
+            with _BW_PANEL_LOCK:
+                if not is_creator(uid):
+                    return
+                if action == "refresh":
+                    state = _bw_modules_request(uid, update=True)
+                    if view == "report":
+                        return
+                else:
+                    state = _bw_module_status(actor=uid, switch=switch)
+                _bw_show_modules(cq, uid, state)
+            return
+        if action not in ("open", "1", "2", "3", "4", "5", "count") or view not in ("menu", "focus"):
             bot.answer_callback_query(cq.id)
             return
+        if action=="5" and not _bw_new_year_file_present():
+            action="open"
         if action in _BOT_SETTING_KEYS:
             bot_settings_toggle(_BOT_SETTING_KEYS[action])
-        focus = action if action in ("1", "3") or (view == "focus" and action in ("2", "4")) else ""
+        focus = action if action in ("1", "3") or (view == "focus" and action in ("2", "4", "5")) else ""
         text, kb = bot_settings_screen(uid, focus)
         bot.answer_callback_query(cq.id)
-        limited_edit_message_text(
-            text=text, chat_id=cq.message.chat.id, msg_id=cq.message.message_id,
-            parse_mode="HTML", reply_markup=kb, disable_web_page_preview=True
-        )
+        with _BW_PANEL_LOCK:
+            _bw_settings_text(cq, uid, text, kb)
     except Exception as e:
         send_error_report("cb_bot_settings", e)
 
@@ -41172,7 +43030,10 @@ def cb_settings_ui(cq):
                 bot.answer_callback_query(cq.id)
                 return
             if act == "RPS":
-                text, kb = rp_stats_settings_screen(uid, from_settings=True, from_profile=from_profile)
+                with _bw_using("statistic.py") as stats:
+                    if stats is None or _account_deleted(uid):
+                        return bot.answer_callback_query(cq.id)
+                    text, kb = stats.rp_screen(uid, from_settings=True, from_profile=from_profile)
             else:
                 text = render_settings_text(uid, int(cq.message.chat.id))
                 kb = kb_settings(uid, int(cq.message.chat.id), "private", from_profile=from_profile)
@@ -41298,7 +43159,22 @@ def cb_settings_ui(cq):
                 return
             short, state = act.split("_")
             feature = next(key for key, _, _, _, code in _BW_SWITCHES if code == short)
+            if act == "BF_ON":
+                bot.answer_callback_query(cq.id)
+                _bw_ask_phrases(cq.message, uid, edit=True, from_profile=from_profile)
+                return
             _bw_set_auto(uid, feature, state == "ON")
+
+        elif act in ("NYON","NYOFF","WSHIDE","WSSHOW"):
+            if is_bot_banned(uid) or _account_deleted(uid):
+                bot.answer_callback_query(cq.id)
+                return
+            with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+                result=(event.set_user_preferences(uid,enabled=act=="NYON") if act in ("NYON","NYOFF")
+                        else event.set_user_preferences(uid,hidden=act=="WSHIDE")) if event is not None else None
+            if result is None:
+                bot.answer_callback_query(cq.id,"Событие недоступно.",show_alert=True)
+                return
 
         elif act == "HB":
             lab_row = db_one(
@@ -41636,7 +43512,6 @@ def _rv_tick():
                     _recovery_send_result(number)
                     continue
                 if case["ready"]==0:
-                    # Процесс остановился между созданием заявки и окончанием рассылки.
                     if not db_one("SELECT 1 FROM recovery_notices WHERE case_id=? AND message_id>0",(number,)):
                         with DB_LOCK,conn:
                             _rv_finish(case,"no_decision","Доставка прервана.")
@@ -41817,6 +43692,16 @@ def cb_report_ui(cq):
         if act=="RECOVER":
             bot.answer_callback_query(cq.id,"Откройте «Восстановить данные» через меню поддержки.")
             return
+
+        if act=="CHATRESTORE":
+            if is_bot_banned(uid) or _account_deleted(uid):
+                bot.answer_callback_query(cq.id,"Действие недоступно.",show_alert=True);return
+
+            if not cq.message or cq.message.chat.type!="private" or int(cq.message.chat.id)!=int(uid):
+                bot.answer_callback_query(cq.id,"Откройте личные сообщения бота.",show_alert=True);return
+            text,kb=_chat_restore_menu(uid)
+            limited_edit_message_text(text=_report_text_for_user(uid,text),chat_id=uid,msg_id=cq.message.message_id,reply_markup=kb,parse_mode="HTML",disable_web_page_preview=True)
+            bot.answer_callback_query(cq.id);return
 
         if act not in REPORT_CATS:
             bot.answer_callback_query(cq.id)
@@ -42012,6 +43897,707 @@ def cb_users_ui(cq):
         except Exception:
             pass
 
+# ==== ==== НОВОГОДНЕЕ СОБЫТИЕ: ИНТЕРФЕЙС МАСТЕРСКОЙ ==== ====
+def _bw_new_year_notices(event):
+    """Общая рассылка начала и окончания с сохранением очереди в БД события."""
+    recipients=None
+    for kind in ("finish","start"):
+        if kind=="start" and not BOT_USERNAME:
+            continue
+        sid,ids,summary=event.event_notice_batch(kind)
+        if ids==[]:
+            continue
+        if recipients is None:
+            groups=db_all("SELECT chat_id FROM bot_group_chats WHERE is_active=1 AND chat_type IN ('group','supergroup')") or []
+            users=db_all("SELECT user_id FROM users WHERE pm_opened=1 AND user_id>0 AND COALESCE(is_bot,0)=0 "
+                         "AND COALESCE(tg_deleted_at,0)=0") or []
+            recipients={int(r[0]) for r in groups}|{int(r[0]) for r in users if int(r[0])!=BOT_ID and not is_bot_banned(int(r[0]))}
+        if ids is None:
+            sid,ids,summary=event.event_notice_batch(kind,recipients)
+        if not ids:
+            continue
+        if kind=="start":
+            text=('~ запах мандаринов и бенгальских огней наполняет воздух...\n'
+                  '🎄СТАРТУЕТ НОВОГОДНЕЕ СОБЫТИЕ!🎄\n'
+                  '"Новогодний переполох"\n\n'
+                  '🎅 Примерьте на себя роль Санты! Развивайте свою Мастерскую! Дарите подарки, несите радость и получайте её в ответ!\n\n'
+                  '📑 '+bot_feature_link("Подробнее по командам новогоднего события.",URL_NEW_YEAR_COMMANDS))
+            kb=InlineKeyboardMarkup()
+            kb.row(_ikb_premium_lead("🎇","Принять участие",url=f"https://t.me/{BOT_USERNAME.lstrip('@')}?start=ny_workshop"))
+            no_preview=not bool(URL_NEW_YEAR_COMMANDS.strip())
+        else:
+            def gifts(count):
+                return f"{_ru_dots(count)} {_ru_form(count,'подарок','подарка','подарков')}"
+            text=('🎄 СОБЫТИЕ "Новогодний переполох" ЗАВЕРШЕНО!\n'
+                  f'Приняло участие: {_ru_dots(summary["participants"])}\n'
+                  f'🎅 Примерили роль Санты: {_ru_dots(summary["santas"])}\n\n'
+                  '🎁 Что же по новогоднему настроению?\n'
+                  f'Подарено радости: {gifts(summary["sent"])}\n'
+                  f'Получили новогоднее чудо: {gifts(summary["received"])}\n\n'
+                  f'☘️ Падубов ушллло: {_ru_dots(summary["holly"])}\n'
+                  f'🧩 Деталей, ставших чем-то большим: {_ru_dots(summary["parts"])}\n\n')
+            if summary["partial_since"]:
+                since=datetime.fromtimestamp(summary["partial_since"]).strftime("%d.%m.%Y %H:%M")
+                text+=(f'<i>Расходы учтены с {since} (время сервера). '
+                       'До этой даты часть действий участников не записывалась.</i>\n\n')
+            text+='СПАСИБО ВСЕМ ПРИНЯВШИМ УЧАСТИЕ!\n🎇С наступившим НОВЫМ ГОДОМ!🎇'
+            kb=None
+            no_preview=True
+        for cid in ids:
+            if kind=="start":
+                status=event.status()
+                if status["state"]!="active" or status["season_id"]!=sid:
+                    break
+            if cid not in recipients:
+                event.mark_event_notice(kind,sid,cid,done=True)
+                continue
+            try:
+                bot.send_message(cid,text,parse_mode="HTML",reply_markup=kb,disable_web_page_preview=no_preview)
+            except Exception as exc:
+                wait=_telegram_retry_after(exc)
+                permanent=(getattr(exc,"error_code",None)==403 or _is_chat_not_found_error(exc) or _is_send_text_forbidden_error(exc))
+                event.mark_event_notice(kind,sid,cid,done=permanent,retry_after=wait or 120)
+                if wait:
+                    return
+            else:
+                event.mark_event_notice(kind,sid,cid,done=True)
+            time.sleep(0.06)
+
+def _bw_new_year_intro():
+    with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+        if event is None or event.status()["state"]!="active":
+            return ""
+    return ('🎄 Примите участие в новом событии "Новогодний переполох"!\n'
+            '1. <code>Био мастерская</code> — впервые откройте свою 🏬 Мастерскую.\n'
+            'Подробнее о командах события Вы можете узнать '+bot_feature_link("здесь",URL_NEW_YEAR_COMMANDS)+'.')
+
+def _bw_workshop_privacy(uid,event):
+    row=db_one("SELECT COALESCE(hide_balance,0) FROM labs WHERE user_id=?",(int(uid),))
+    return (int(row[0]) if row is not None else 0,event.user_preferences(uid)[1])
+
+def _bw_inventory_allowed(viewer,owner,event,*,private=False,inline=False):
+    viewer,owner=int(viewer),int(owner)
+    if owner==BOT_ID:
+        return True
+    if owner<=0 or is_bot_banned(owner) or _account_deleted(owner) or _is_game_bot_target(owner):
+        return False
+    if not event.user_preferences(owner)[1]:
+        return True
+    return viewer==owner and bool(private and not inline)
+
+def _bw_notify_gift(recipient, text, origin_chat):
+    recipient = int(recipient)
+    chats = _known_common_chat_ids_for_user(recipient)
+    random.shuffle(chats)
+    if origin_chat in chats:
+        chats.remove(origin_chat)
+        chats.insert(0,origin_chat)
+    targets = ([recipient] if get_pm_opened(recipient)==1 else []) + chats
+    for chat_id in dict.fromkeys(targets):
+        if chat_id == origin_chat:
+            return True  # В этом чате уже выведен результат команды.
+        try:
+            bot.send_message(chat_id, text, parse_mode="HTML", disable_web_page_preview=True)
+            return True
+        except Exception:
+            continue
+    return False
+
+def _bw_event_random_candidates(uid,chat_id=None):
+    sql=("SELECT DISTINCT u.user_id FROM users u "
+         "WHERE u.user_id>0 AND u.user_id<>? AND COALESCE(u.is_bot,0)=0 "
+         "AND COALESCE(u.is_placeholder,0)=0 AND COALESCE(u.tg_deleted_at,0)=0 "
+         "AND NOT EXISTS(SELECT 1 FROM recovery_links WHERE old_id=u.user_id)")
+    args=(int(uid),)
+    if chat_id is not None:
+        sql+=" AND EXISTS(SELECT 1 FROM chat_members cm WHERE cm.user_id=u.user_id AND cm.chat_id=?)"
+        args+=(int(chat_id),)
+    return [int(r[0]) for r in (db_all(sql,args) or [])]
+
+def _bw_workshop_command(message, parsed):
+    if message.chat.type not in ("private","group","supergroup") or not _bw_live_sender(message):
+        return
+    uid = int(message.from_user.id)
+    target = uid
+    with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+        if event is None:
+            return
+        state=event.status()["state"]
+        if parsed.cmd in ("ny_event_on","ny_event_off","ny_workshop_show","ny_workshop_hide"):
+            if parsed.cmd in ("ny_event_on","ny_event_off"):
+                enabled=parsed.cmd=="ny_event_on"
+                result=event.set_user_preferences(uid,enabled=enabled)
+                text=("✅ Дополнение «Новогодний переполох» включено." if enabled else
+                      "✅ Дополнение «Новогодний переполох» выключено. Прогресс приостановлен.")
+            else:
+                hidden=parsed.cmd=="ny_workshop_hide"
+                result=event.set_user_preferences(uid,hidden=hidden)
+                text="✅ Мастерская скрыта." if hidden else "✅ Мастерская открыта."
+            if result is not None:
+                bot.reply_to(message,text)
+            return
+        if state=="active":
+            event.record_participation(uid)
+        if state=="active" and not event.user_preferences(uid)[0] and parsed.cmd not in (
+                "ny_workshop","ny_my_workshop","ny_inventory","ny_history","ny_santa_top","ny_santa_top_chat"):
+            bot.reply_to(message,_command_hint("🎄 Дополнение «Новогодний переполох» выключено."))
+            return
+        if parsed.cmd in ("ny_inventory","ny_sell","ny_merge","ny_history"):
+            target=uid
+            if parsed.cmd=="ny_inventory" and (parsed.args.strip() or getattr(message,"reply_to_message",None)):
+                target,target_obj=resolve_target_from_reply_or_args(message,parsed,known_only=True,bot_fallback=True)
+                if not target:
+                    bot.reply_to(message,_command_hint_text("Укажите пользователя (2)",always_show=True))
+                    return
+                if target!=BOT_ID and is_bot_target(target,target_obj,parsed.args):
+                    bot.reply_to(message,_command_hint_text("Бот не может участвовать в празднике",always_show=True))
+                    return
+            if not (parsed.cmd=="ny_inventory" and target==BOT_ID):
+                if state not in ("active","completed") or (parsed.cmd=="ny_merge" and state!="active"):
+                    return
+            if not _bw_inventory_allowed(uid,target,event,private=message.chat.type=="private"):
+                if int(target)==uid:
+                    bot.reply_to(message,"Откройте Инвентарь в ЛС.",reply_markup=kb_open_bot_pm())
+                else:
+                    bot.reply_to(message,_command_hint("Инвентарь скрыт пользователем."))
+                return
+            result=event.inventory_command(uid,parsed.cmd,parsed.args,int(message.chat.id),owner=target)
+            if result is not None:
+                text,kb,token=result
+                sent=bot.reply_to(message,text,reply_markup=kb,parse_mode="HTML",disable_web_page_preview=True)
+                if token and getattr(sent,"message_id",None):
+                    event.bind_inventory_preview(uid,int(message.chat.id),int(sent.message_id),token)
+            return
+        if state!="active":
+            return
+
+        if parsed.cmd in ("ny_santa_top","ny_santa_top_chat"):
+            scoped=parsed.cmd=="ny_santa_top_chat"
+            if scoped and message.chat.type=="private":
+                bot.reply_to(message,_command_hint(_command_chat_scope_text('group')))
+                return
+            raw=parsed.args.lstrip("0") or "0"
+            if len(raw)>2 or not raw.isdecimal() or not 1<=int(raw)<=30:
+                bot.reply_to(message,_command_hint("Укажите количество мест от 1 до 30."))
+                return
+            snapshot=event.santa_ranking(int(raw),int(message.chat.id) if scoped else 0,include_daily=True)
+            if snapshot is None:
+                return
+            period,rows,daily=snapshot
+            heading="СТАТИСТИКА НОВОГОДНЕГО НАСТРОЕНИЯ"
+            dates=(datetime.fromtimestamp(period[0]).strftime("%d.%m.%Y")+" — "+
+                   datetime.fromtimestamp(period[1]-1).strftime("%d.%m.%Y"))
+            scope="\nСтатистика чата" if scoped else ""
+            title=f"🎅 <b>{heading}</b>{scope}\n{dates}"
+            title_plain=f"🎅 {heading}{scope}\n{dates}"
+            entries=[]
+            for place,(owner,sent,received) in enumerate(rows,1):
+                u=get_user_row(owner)
+                name=standard_display_name(u["first_name"] or "",u["last_name"] or "",u["username"] or "",owner) if u else str(owner)
+                name=" ".join(str(name).split()) or str(owner)
+                entries.append((place,name,_fmt_k(sent),_fmt_k(received)))
+
+            def ranking_text(name_limit=48,compact=False):
+                if not entries:
+                    return title+"\n<blockquote>Нет данных.</blockquote>",title_plain+"\nНет данных."
+                plain_lines=[];html_lines=[]
+                for place,name,sent,received in entries:
+                    if len(name)>name_limit:
+                        name=(name[:name_limit-1]+"…") if name_limit>1 else name[:1]
+                    separator=" " if compact else " — "
+                    counts=f"{sent}/{received}" if compact else f"{sent} / {received}"
+                    plain_lines.append(f"{place}. {name}{separator}{counts}")
+                    html_lines.append(f"{place}. {h(name)}{separator}{counts}")
+                header="\n🎁 Подарено / получено\n"
+                return (title+header+"<blockquote expandable>"+"\n".join(html_lines)+"</blockquote>",
+                        title_plain+header+"\n".join(plain_lines))
+
+            body,_=ranking_text()
+            caption=None
+            for name_limit in range(48,0,-1):
+                for compact in (False,True):
+                    candidate,plain=ranking_text(name_limit,compact)
+                    if len(plain.encode("utf-16-le"))//2<=1024:
+                        caption=candidate
+                        break
+                if caption is not None:
+                    break
+            with _bw_using("statistic.py") as stats:
+                if stats is not None and caption is not None:
+                    try:
+                        chart=stats.render_santa_chart(daily,period,Path(DATA_DIR)/"media")
+                    except Exception as exc:
+                        send_error_report("event.new_year.santa_chart",exc)
+                    else:
+                        mid=int(getattr(message,"message_id",0) or 0)
+                        opts={"reply_to_message_id":mid,"allow_sending_without_reply":True} if mid>0 else {}
+                        with chart:
+                            bot.send_photo(int(message.chat.id),chart,caption=caption,parse_mode="HTML",**opts)
+                        return
+            bot.reply_to(message,body,parse_mode="HTML",disable_web_page_preview=True)
+            return
+
+        if parsed.cmd in ("ny_send_holly","ny_send_parts"):
+            amount,recipient,recipient_obj,tok=_parse_corp_transfer_args(message,parsed)
+            if amount<=0:
+                bot.reply_to(message,_command_hint_text("Укажите корректное число для перевода",always_show=True))
+                return
+            if recipient != BOT_ID or not BOT_ID:
+                label=_user_display_from_any(BOT_ID,BOT_USERNAME,BOT_TITLE) if BOT_ID else "боту"
+                bot.reply_to(message,f"🎄 Передать Падуб и Детали можно только {label}.",parse_mode="HTML",disable_web_page_preview=True)
+                return
+            with DB_LOCK:
+                hb,_=_bw_workshop_privacy(uid,event)
+                result=event.transfer_to_bot(uid,"holly" if parsed.cmd=="ny_send_holly" else "parts",amount,show_balance=not hb)
+            if result is not None:
+                bot.reply_to(message,result,parse_mode="HTML",disable_web_page_preview=True)
+            return
+
+        if parsed.cmd in ("ny_gift","ny_krampus"):
+            head,_,comment=(parsed.args or "").partition("\n")
+            if parsed.cmd=="ny_krampus":
+                mode=INF_MODE_SYNONYMS.get(head.casefold(),"")
+                candidates=None
+                origin=int(message.chat.id)
+                if mode in ("c","r"):
+                    if mode=="c" and message.chat.type not in ("group","supergroup"):
+                        bot.reply_to(message,_command_hint_text("Режим «чат» нельзя использовать в личных сообщениях бота",always_show=True))
+                        return
+                    candidates=_bw_event_random_candidates(uid,origin if mode=="c" else None)
+                    recipient=0
+                else:
+                    recipient,recipient_obj=resolve_target_from_reply_or_args(message,parsed,known_only=True,bot_fallback=True)
+                    if (recipient and recipient==BOT_ID) or is_bot_target(recipient,recipient_obj,head if not recipient else ""):
+                        bot.reply_to(message,_command_hint_text("Крампус обошёл бота стороной",always_show=True))
+                        return
+                    if not recipient:
+                        bot.reply_to(message,_command_hint_text("Укажите пользователя (2)",always_show=True))
+                        return
+                with DB_LOCK:
+                    hb,_=_bw_workshop_privacy(uid,event)
+                    result=event.krampus_command(uid,int(recipient),origin,candidates=candidates,notify=mode=="r",show_balance=not hb)
+                if result is not None:
+                    text,kb,token=result
+                    sent=bot.reply_to(message,text,reply_markup=kb,parse_mode="HTML",disable_web_page_preview=True)
+                    if token and getattr(sent,"message_id",None) and getattr(sent,"chat",None):
+                        event.bind_workshop_preview(uid,origin,int(sent.chat.id),int(sent.message_id),token)
+                return
+
+            code,tail=event.parse_gift(head)
+            if not code:
+                bot.reply_to(message,"🎄 Укажите название подарка.")
+                return
+            mode=INF_MODE_SYNONYMS.get(tail.casefold(),"")
+            candidates=None
+            if mode in ("c","r"):
+                if mode=="c" and message.chat.type not in ("group","supergroup"):
+                    bot.reply_to(message,_command_hint_text("Режим «чат» нельзя использовать в личных сообщениях бота",always_show=True))
+                    return
+                candidates=_bw_event_random_candidates(uid,int(message.chat.id) if mode=="c" else None)
+                recipient=0
+            else:
+                if event.parse_gift(tail)[0] or tail.startswith("+"):
+                    bot.reply_to(message,"🎄 Эти подарки нельзя объединить.")
+                    return
+                fake=Parsed(parsed.raw,parsed.has_prefix_char,parsed.prefix_char,parsed.cmd,tail)
+                recipient,recipient_obj=resolve_target_from_reply_or_args(message,fake,known_only=True,bot_fallback=True)
+                if not (recipient and recipient==BOT_ID) and is_bot_target(recipient,recipient_obj,tail if not recipient else ""):
+                    bot.reply_to(message,_command_hint_text("Бот не может участвовать в празднике",always_show=True))
+                    return
+                if not recipient:
+                    bot.reply_to(message,_command_hint_text("Укажите пользователя (2)",always_show=True))
+                    return
+            origin=int(message.chat.id)
+            ok,text,recipient=event.give_gift(uid,int(recipient),code,comment,origin,
+                                              candidates=candidates,explicit=candidates is None)
+            bot.reply_to(message,text,parse_mode="HTML",disable_web_page_preview=True)
+            if ok and recipient!=BOT_ID and (message.chat.type=="private" or mode=="r"):
+                if not _bw_notify_gift(recipient,text,origin):
+                    bot.reply_to(message,"🎁 Подарок передан, но уведомление получателю доставить не удалось.")
+            return
+
+        if parsed.cmd in ("ny_room_preview", "ny_room_buy", "ny_farm", "ny_exchange", "ny_elf_order"):
+            with DB_LOCK:
+                hb, _ = _bw_workshop_privacy(uid,event)
+                if parsed.cmd == "ny_farm":
+                    farm = event.farm_command(uid, show_balance=not hb)
+                    result = (*farm, None) if farm is not None else None
+                elif parsed.cmd in ("ny_exchange","ny_elf_order"):
+                    kind, amount = parsed.args.split()
+                    handler=event.exchange_command if parsed.cmd=="ny_exchange" else event.elf_command
+                    result = handler(uid, kind, int(amount), int(message.chat.id), show_balance=not hb)
+                else:
+                    room, count = parsed.args.split()
+                    result = event.workshop_upgrade_command(uid, room, int(count), parsed.cmd == "ny_room_buy",
+                                                            int(message.chat.id), show_balance=not hb)
+            if result is not None:
+                text, kb, token = result
+                sent = bot.reply_to(message, text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+                if token and getattr(sent, "message_id", None) and getattr(sent, "chat", None):
+                    event.bind_workshop_preview(uid, int(message.chat.id), int(sent.chat.id), int(sent.message_id), token)
+            return
+
+        if parsed.cmd in ("ny_workshop_name", "ny_workshop_name_reset"):
+            name = parsed.args if parsed.cmd == "ny_workshop_name" else ""
+            with DB_LOCK:
+                if name and _name_restricted(uid,"ws"):
+                    bot.reply_to(message,"⛔ Возможность менять название Мастерской ограничена. Обратитесь к агенту техподдержки.")
+                    return
+                result = event.workshop_command(uid, uid, name=name)
+            if result is not None:
+                text, kb = result
+                bot.reply_to(message, text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+            return
+
+        target_user_obj = message.from_user
+        if parsed.cmd == "ny_workshop" and ((parsed.args or "").strip() or getattr(message, "reply_to_message", None)):
+            target, target_user_obj = resolve_target_from_reply_or_args(message, parsed, known_only=True, bot_fallback=True)
+
+        if target == BOT_ID or is_bot_target(target,target_user_obj,(parsed.args or "") if not target else ""):
+            bot.reply_to(message,_command_hint_text("Бот не может участвовать в празднике",always_show=True))
+            return
+        if not target:
+            bot.reply_to(message, _command_hint_text("Укажите пользователя (2)", always_show=True))
+            return
+        if _account_deleted(target) or is_bot_banned(target):
+            bot.reply_to(message, _command_hint_text("Этот пользователь ещё не создал свою Мастерскую", always_show=True))
+            return
+        target = int(target)
+        
+        with DB_LOCK:
+            hb, hl = _bw_workshop_privacy(target,event)
+            own = uid == target
+            if not own and hl:
+                result = (_command_hint("🏬 Мастерская скрыта пользователем."), None)
+            else:
+                result = event.workshop_command(uid, target, show_balance=not hb)
+
+        if result is None:
+            return
+        text, kb = result
+
+        if own and (hb or hl) and message.chat.type != "private":
+            sent = _send_hidden_self_info_to_pm(uid, text, kb)
+            bot.reply_to(message, "📋 Информация о вашей мастерской отправлена в личные сообщения." if sent else "Откройте Мастерскую в ЛС.",
+                         reply_markup=kb_open_bot_pm())
+        else:
+            bot.reply_to(message, text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+def _bw_inline_plain_keyboard(kb):
+    if kb is None:
+        return None
+    normal=InlineKeyboardMarkup()
+    for row in kb.keyboard:
+        buttons=[]
+        for button in row:
+            eid=str(getattr(button,"icon_custom_emoji_id","") or "")
+            if not eid:
+                buttons.append(button)
+                continue
+            emo=next((k for ids in (PREMIUM_EMOJI_IDS, NEW_YEAR_PREMIUM_EMOJI_IDS)
+                      for k,v in ids.items() if str(v or "")==eid),"")
+            label=str(button.text or "").replace(PREMIUM_BUTTON_EMPTY_TEXT,"").strip()
+            buttons.append(_raw_button_build(
+                f"{emo} {label}".strip() or "•",
+                callback_data=getattr(button,"callback_data",None),
+                url=getattr(button,"url",None),style=getattr(button,"style",None)))
+        normal.row(*buttons)
+    return normal
+
+@bot.chosen_inline_handler(func=lambda result: str(result.result_id or "").startswith(("nygiftbot_","nygift_","nyws_")))
+def cb_event_chosen(result):
+    try:
+        uid=int(result.from_user.id)
+        inline_id=getattr(result,"inline_message_id",None)
+        if result.from_user.is_bot or is_bot_banned(uid) or _account_deleted(uid):
+            return
+        with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+            if event is None:
+                return
+            event.record_participation(uid)
+            if not result.result_id.startswith("nygiftbot_"):
+                return
+            ok,text=event.accept_gift(result.result_id[len("nygiftbot_"):],uid,lambda row:False,
+                                      inline=True,auto_sender=uid)
+        if ok and inline_id:
+            limited_edit_message_text(text=text,inline_id=inline_id,reply_markup=None,
+                                      parse_mode="HTML",disable_web_page_preview=True)
+        elif ok:
+            bot.send_message(uid,text,parse_mode="HTML",disable_web_page_preview=True)
+        elif text!="Подарок уже получен." and not text.startswith("Дополнение выключено") and inline_id:
+            limited_edit_message_text(text=text,inline_id=inline_id,reply_markup=None,
+                                      parse_mode="HTML",disable_web_page_preview=True)
+    except Exception as exc:
+        send_error_report("cb_event_chosen",exc)
+
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("NYGF:"))
+def cb_event_gift(cq):
+    try:
+        user=cq.from_user
+        uid=int(user.id)
+        if user.is_bot or uid==BOT_ID or is_bot_banned(uid) or _account_deleted(uid):
+            bot.answer_callback_query(cq.id,"Подарок недоступен.",show_alert=True)
+            return
+
+        inline_id=getattr(cq,"inline_message_id",None)
+        message=getattr(cq,"message",None)
+        if not inline_id and (not message or message.chat.type not in ("private","group","supergroup")):
+            bot.answer_callback_query(cq.id,"Подарок недоступен.",show_alert=True)
+            return
+
+        upsert_user(user)
+        _merge_placeholder_to_real_user(user)
+        with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+            if event is None:
+                bot.answer_callback_query(cq.id,"Подарок недоступен.",show_alert=True)
+                return
+            ok,text=event.accept_gift((cq.data or "").partition(":")[2],uid,
+                lambda row:_inline_offer_recipient_matches(row,uid,user),
+                inline=bool(inline_id),chat_id=int(message.chat.id) if message else 0,
+                message_id=int(message.message_id) if message else 0,
+                auto_sender=uid if inline_id else 0,
+                chat_instance=str(getattr(cq,"chat_instance","") or "") if inline_id else "")
+
+        if not ok:
+            bot.answer_callback_query(cq.id,re.sub(r"<[^>]*>","",text),show_alert=True)
+            return
+        bot.answer_callback_query(cq.id,"Подарок получен!")
+        kwargs={"inline_id":inline_id} if inline_id else {"chat_id":int(message.chat.id),"msg_id":int(message.message_id)}
+        limited_edit_message_text(text=text,reply_markup=None,parse_mode="HTML",disable_web_page_preview=True,**kwargs)
+
+    except Exception as e:
+        send_error_report("cb_event_gift",e)
+        try:
+            bot.answer_callback_query(cq.id,"Не удалось получить подарок.",show_alert=True)
+        except Exception:
+            pass
+
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(("NYWS:", "NYEC:")))
+def cb_event_workshop(cq):
+    try:
+        uid = int(cq.from_user.id)
+        message = getattr(cq,"message",None)
+        inline_id = getattr(cq,"inline_message_id",None)
+
+        if (getattr(cq.from_user, "is_bot", False)
+                or (not inline_id and (not message or message.chat.type not in ("private","group","supergroup")))
+                or (cq.data or "").split(":")[1:2] != [str(uid)]
+                or is_bot_banned(uid) or _account_deleted(uid)):
+            bot.answer_callback_query(cq.id, "Это не ваша Мастерская.", show_alert=True)
+            return
+
+        cid, mid = (0,str(inline_id)) if inline_id else (int(message.chat.id),int(message.message_id))
+        result = None
+        parts = (cq.data or "").split(":")
+        economy = parts[0] == "NYEC"
+        action = parts[3] if len(parts) >= 5 else ""
+        target = uid
+        krampus=economy and action in ("k","j")
+        notify_target=0
+
+        if action in ("b", "f", "w"):
+            raw=parts[4][1:] if action=="w" else parts[4]
+            if not re.fullmatch(r"[1-9][0-9]{0,18}",raw) or int(raw)>9223372036854775807:
+                bot.answer_callback_query(cq.id, "Карточка устарела.", show_alert=True)
+                return
+            target=int(raw)
+        with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+            with DB_LOCK:
+                if event is None:
+                    bot.answer_callback_query(cq.id,"Мастерская недоступна.",show_alert=True)
+                    return
+                hb, hl = _bw_workshop_privacy(target,event)
+                own = uid == target
+
+                if hl and (inline_id or not own):
+                    bot.answer_callback_query(cq.id, "Мастерская скрыта пользователем.", show_alert=True)
+                    return
+
+                if action == "b" and hb:
+                    bot.answer_callback_query(cq.id, "Баланс скрыт.", show_alert=True)
+                    return
+
+                if not event.user_preferences(uid)[0] and (economy or action not in ("b","f","w","v","d","n")):
+                    _answer_command_hint(cq,_command_hint("🎄 Дополнение выключено."),show_alert=True)
+                    return
+
+                upgrade = action in ("h", "s", "p1", "p2", "p3", "c", "x", "q1", "q2", "q3")
+                economic_action = economy and action in ("g", "c", "x", "r", "t", "k", "j")
+
+                if own and not inline_id and message.chat.type != "private" and (hb or hl) and not (upgrade or economic_action):
+                    bot.answer_callback_query(cq.id, "Откройте Мастерскую в ЛС.", show_alert=True)
+                    return
+
+                if event is not None:
+                    if krampus:
+                        result,notify_target=event.krampus_callback(cq.data,uid,cid,mid,show_balance=not hb)
+                    else:
+                        handler = event.economy_callback if economy else event.workshop_callback
+                        result = handler(cq.data, uid, cid, mid, show_balance=not hb)
+                    if result is not None and len(parts)>=3 and parts[2].isdecimal():
+                        event.record_participation(uid,season_id=int(parts[2]))
+                    if result is not None and economy and action=="g":
+                        text, _, notice=result
+                        result=text,kb_open_balance(uid) if not hb else None,notice
+                    if result is not None and not economy and action == "b":
+                        _, kb, notice = result
+                        if own:
+                            kb = _bw_append_farm_button(kb, uid, event)
+                        result = render_balance(target, create_lab=False), kb, notice
+
+        if result is None:
+            bot.answer_callback_query(cq.id, "Мастерская недоступна или карточка устарела.", show_alert=True)
+            return
+        text, kb, notice = result
+        bot.answer_callback_query(cq.id, text=notice or None)
+
+        if text:
+            kwargs={"inline_id":inline_id} if inline_id else {"chat_id":cid,"msg_id":mid}
+            limited_edit_message_text(text=text,reply_markup=_bw_inline_plain_keyboard(kb) if inline_id else kb,
+                                      parse_mode="HTML",disable_web_page_preview=True,**kwargs)
+        if krampus and notify_target and not _bw_notify_gift(notify_target,text,cid):
+            bot.send_message(cid,"🧌 Крампус заказан, но уведомление игроку доставить не удалось.")
+
+    except Exception as exc:
+        send_error_report("cb_event_workshop", exc)
+        try:
+            bot.answer_callback_query(cq.id, "Не удалось обновить Мастерскую.")
+        except Exception:
+            pass
+
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith(("NYIN:","NYIV:")))
+def cb_event_inventory(cq):
+    try:
+        uid=int(cq.from_user.id)
+        message=getattr(cq,"message",None)
+        inline_id=getattr(cq,"inline_message_id",None)
+
+        if (getattr(cq.from_user,"is_bot",False) or uid==BOT_ID or is_bot_banned(uid) or _account_deleted(uid)
+                or (not inline_id and (not message or message.chat.type not in ("private","group","supergroup")))):
+            bot.answer_callback_query(cq.id,"Инвентарь недоступен.",show_alert=True)
+            return
+
+        cid,mid=(0,str(inline_id)) if inline_id else (int(message.chat.id),int(message.message_id))
+        with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+            with DB_LOCK:
+                target=event.inventory_access_target(cq.data,uid) if event is not None else None
+                if target is None or not _bw_inventory_allowed(uid,target,event,
+                        private=bool(not inline_id and message.chat.type=="private"),inline=bool(inline_id)):
+                    bot.answer_callback_query(cq.id,"Инвентарь недоступен или скрыт.",show_alert=True)
+                    return
+                image_target=event.inventory_image_target(cq.data,uid)
+                if image_target is not None:
+                    owner,gift_id,payload=image_target
+                    if not inline_id or event.inventory_image(uid,owner,gift_id,render=False) is None or not _bot_pm_url():
+                        bot.answer_callback_query(cq.id,"Карточка недоступна.",show_alert=True)
+                        return
+                    bot.answer_callback_query(cq.id,url=f"{_bot_pm_url()}?start={payload}")
+                    return
+                result=event.inventory_callback(cq.data,uid,cid,mid)
+                if result is not None:
+                    event.record_participation(uid)
+
+            if result is None:
+                bot.answer_callback_query(cq.id,"Инвентарь недоступен или карточка устарела.",show_alert=True)
+                return
+
+            text,kb,notice=result[:3]
+            path=result[3] if len(result)==4 else None
+            bot.answer_callback_query(cq.id,text=notice or None)
+            if not text:
+                return
+            if inline_id:
+                limited_edit_message_text(text=text,reply_markup=_bw_inline_plain_keyboard(kb),
+                                          parse_mode="HTML",disable_web_page_preview=True,inline_id=inline_id)
+            elif path is not None:
+                with Path(path).open("rb") as photo:
+                    media=InputMediaPhoto(photo,caption=premiumize_html_text(text),parse_mode="HTML")
+                    try:
+                        bot.edit_message_media(media=media,chat_id=cid,message_id=mid,reply_markup=kb)
+                    except Exception as exc:
+                        if "message is not modified" not in str(exc).lower():
+                            raise
+            elif getattr(message,"photo",None):
+                # Снять медиа редактированием нельзя. Заменяем сообщение, сохраняя тему и привязку предосмотра.
+                kwargs={}
+                if getattr(message,"is_topic_message",False) and getattr(message,"message_thread_id",None):
+                    kwargs["message_thread_id"]=message.message_thread_id
+                reply=getattr(message,"reply_to_message",None)
+                if reply is not None:
+                    kwargs.update(reply_to_message_id=reply.message_id,allow_sending_without_reply=True)
+                sent=bot.send_message(cid,text,reply_markup=kb,parse_mode="HTML",disable_web_page_preview=True,**kwargs)
+                event.rebind_inventory_message(uid,cid,mid,int(sent.message_id))
+                try:
+                    bot.delete_message(cid,mid)
+                except Exception:
+                    # Старые сообщения Telegram может запретить удалять; отключаем прежние кнопки.
+                    bot.edit_message_reply_markup(chat_id=cid,message_id=mid,reply_markup=None)
+            else:
+                limited_edit_message_text(text=text,reply_markup=kb,parse_mode="HTML",
+                                          disable_web_page_preview=True,chat_id=cid,msg_id=mid)
+    except ValueError:
+        bot.answer_callback_query(cq.id,"Карточка устарела.",show_alert=True)
+    except Exception as exc:
+        send_error_report("cb_event_inventory",exc)
+        try:
+            bot.answer_callback_query(cq.id,"Операция не завершена. Проверьте Инвентарь позже.",show_alert=True)
+        except Exception:
+            pass
+
+@bot.callback_query_handler(func=lambda cq: (cq.data or "").startswith("NYCOF:"))
+def cb_event_stat(cq):
+    try:
+        uid = int(cq.from_user.id)
+        message = cq.message
+
+        if (getattr(cq.from_user, "is_bot", False) or not message
+                or message.chat.type != "private" or int(message.chat.id) != uid):
+            bot.answer_callback_query(cq.id, "Панель доступна только в личных сообщениях.", show_alert=True)
+            return
+        result = None
+        notice = "Панель недоступна или устарела. Откройте /event_stat заново."
+        photo = None
+
+        with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+            with DB_LOCK:
+                if _bw_event_admin_allowed(uid) and event is not None:
+                    result = event.coefficient_callback(cq.data, uid, int(message.message_id))
+
+            if result is not None and len(result)==4:
+                photo=event.render_coefficient_chart(*result[3])
+
+        if result is None or not _bw_event_admin_allowed(uid):
+            bot.answer_callback_query(cq.id, notice, show_alert=True)
+            return
+        text,kb,notice=result[:3]
+        bot.answer_callback_query(cq.id, text=notice or None)
+        action=(cq.data or "").split(":")[3]
+
+        if action=="details":
+            bot.send_message(uid,text,parse_mode="HTML",disable_web_page_preview=True)
+        elif photo is not None:
+            media=InputMediaPhoto(photo,caption=premiumize_html_text(text),parse_mode="HTML",show_caption_above_media=True)
+            try:
+                bot.edit_message_media(media=media,chat_id=uid,message_id=int(message.message_id),reply_markup=kb)
+            except Exception as exc:
+                if "message is not modified" not in str(exc).lower():
+                    raise
+            finally:
+                photo.close()
+        elif getattr(message,"photo",None):
+            bot.edit_message_caption(caption=premiumize_html_text(text),chat_id=uid,
+                                     message_id=int(message.message_id),reply_markup=kb,parse_mode="HTML")
+        else:
+            limited_edit_message_text(text=text,chat_id=uid,msg_id=int(message.message_id),
+                                      reply_markup=kb,parse_mode="HTML",disable_web_page_preview=True)
+
+    except Exception as exc:
+        send_error_report("cb_event_stat", exc)
+        try:
+            bot.answer_callback_query(cq.id, "Не удалось обновить панель.")
+        except Exception:
+            pass
+
 @bot.callback_query_handler(func=lambda cq: (cq.data or "") == _cof_inf_stats_cb())
 def cb_cof_inf_stats_refresh(cq):
     try:
@@ -42158,13 +44744,22 @@ def cb_db_file_stat(cq):
             bot.answer_callback_query(cq.id)
             return
 
-        if action == "RESET":
-            row = _db_schedule_row(int(uid))
-            if not row or int(row["next_run_ts"] or 0) <= 0:
-                _answer_command_hint(cq, _command_hint_text('Автосэйв уже выключен', always_show=True))
-                return
+        if action in ("RESET", "AUDIT_RESET"):
+            if action == "AUDIT_RESET":
+                chat = getattr(getattr(cq, "message", None), "chat", None)
+                if (cq.inline_message_id or getattr(chat, "type", None) != "private"
+                        or getattr(chat, "id", None) != uid):
+                    bot.answer_callback_query(cq.id)
+                    return
+                answer = _account_reload_request(_ACCOUNT_AUDIT_DEFAULT, reset=True)
+            else:
+                row = _db_schedule_row(int(uid))
+                if not row or int(row["next_run_ts"] or 0) <= 0:
+                    _answer_command_hint(cq, _command_hint_text('Автосэйв уже выключен', always_show=True))
+                    return
 
-            _db_schedule_clear(int(uid))
+                _db_schedule_clear(int(uid))
+                answer = "Автосэйв сброшен."
             text = render_db_file_stat_text(int(uid))
             rm = kb_db_file_stat(int(uid))
 
@@ -42186,7 +44781,7 @@ def cb_db_file_stat(cq):
                     disable_web_page_preview=True
                 )
 
-            bot.answer_callback_query(cq.id, "Автосэйв сброшен.")
+            bot.answer_callback_query(cq.id, answer)
             return
 
         if action == "LIST":
@@ -43073,12 +45668,6 @@ def _parse_inline_duel_query(query: str, iq_chat_type: str):
         "comment_text": str(comment_text or "").strip(),
     }
 
-def _parse_inline_duel_stats_query(query: str):
-    raw = str(query or "").strip().lower()
-    if raw in ("дуэли", "дуэли стата", "дуэль стата", "дуэли стат", "дуэль стат"):
-        return {"kind": "DUEL_STATS"}
-    return None
-
 def _remember_duel_callback_user(cq):
     try:
         u = getattr(cq, "from_user", None)
@@ -43109,7 +45698,6 @@ def _duel_dm_views(kind: str, ref_id: int):
     ) or []
 
 def _duel_dm_edit_view(user_id: int, message_id: int, text: str, reply_markup=None):
-    # Этот метод только ставит правку в очередь, без запроса к Telegram.
     EDIT_LIMITER.edit_text(
         text=text,
         chat_id=int(user_id),
@@ -43192,7 +45780,6 @@ def _duel_deliver_dm_invite(invite_row) -> tuple[bool, str]:
     with DB_LOCK:
         if not _duel_activate_sent_invite(invite_id):
             return False, "invite_inactive"
-        # Публикуем обе клавиатуры в порядке состояний сразу после активации.
         for user_id, message_id, text, keyboard in messages:
             _duel_dm_edit_view(user_id, message_id, text, keyboard)
     return True, ""
@@ -44008,14 +46595,11 @@ def _duel_cancel_before_moves(duel_row, actor_id: int, *, via_message=None, edit
 
     now = int(now_ts())
 
-    db_exec(
-        "UPDATE duels SET status='cancelled', ended_at=?, next_action_until=0 WHERE duel_id=?",
-        (int(now), int(duel_id)),
-        commit=True
-    )
-
-    _duel_refund_duel_stakes(duel_row)
-    _duel_mark_bets_refunded(int(duel_id))
+    with DB_LOCK:
+        changed=db_exec("UPDATE duels SET status='cancelled', ended_at=?, next_action_until=0 WHERE duel_id=? AND status='active' AND turns_done=0",(int(now),duel_id),commit=True)
+        if changed!=1:return False,"📑 Эта дуэль уже завершена или началась."
+        _duel_refund_duel_stakes(duel_row)
+        _duel_mark_bets_refunded(duel_id)
 
     fresh = _duel_by_id(int(duel_id)) or duel_row
     txt = _duel_cancelled_text(
@@ -44098,18 +46682,12 @@ def _duel_finish_victory(duel_row, winner_id: int, loser_id: int, text: str, *, 
     stake_amount = int(duel_row["stake_amount"] or 0)
     now = int(now_ts())
 
-    if stake_amount > 0:
-        db_exec(
-            "UPDATE labs SET all_bio_mater=COALESCE(all_bio_mater,0)+? WHERE user_id=?",
-            (int(stake_amount * 2), int(winner_id)),
-            commit=True
-        )
-
-    db_exec(
-        "UPDATE duels SET status='finished', winner_id=?, loser_id=?, ended_at=?, next_action_until=0 WHERE duel_id=?",
-        (int(winner_id), int(loser_id), int(now), int(duel_id)),
-        commit=True
-    )
+    with DB_LOCK:
+        changed=db_exec("UPDATE duels SET status='finished', winner_id=?, loser_id=?, ended_at=?, next_action_until=0 WHERE duel_id=? AND status='active'",
+                        (int(winner_id),int(loser_id),int(now),duel_id),commit=True)
+        if changed!=1:return
+        if stake_amount>0:
+            db_exec("UPDATE labs SET all_bio_mater=COALESCE(all_bio_mater,0)+? WHERE user_id=?",(int(stake_amount*2),int(winner_id)),commit=True)
 
     record_streak = int(duel_row["chat_id"] or 0) <= 0
     _duel_stats_add_win(int(winner_id), int(stake_amount), record_streak=record_streak)
@@ -44133,14 +46711,11 @@ def _duel_finish_draw(duel_row, *, via_message=None, edit_existing: bool = True)
     duel_id = int(duel_row["duel_id"])
     now = int(now_ts())
 
-    db_exec(
-        "UPDATE duels SET status='draw', ended_at=?, next_action_until=0 WHERE duel_id=?",
-        (int(now), int(duel_id)),
-        commit=True
-    )
-
-    _duel_refund_duel_stakes(duel_row)
-    _duel_mark_bets_refunded(int(duel_id))
+    with DB_LOCK:
+        changed=db_exec("UPDATE duels SET status='draw', ended_at=?, next_action_until=0 WHERE duel_id=? AND status='active'",(int(now),duel_id),commit=True)
+        if changed!=1:return
+        _duel_refund_duel_stakes(duel_row)
+        _duel_mark_bets_refunded(duel_id)
     _duel_stats_add_draw(int(duel_row["challenger_id"]))
     _duel_stats_add_draw(int(duel_row["target_id"]))
 
@@ -45489,18 +48064,6 @@ def handle_duel_commands(message, parsed: Parsed):
     uid = int(message.from_user.id)
     chat_id = int(message.chat.id)
 
-    if parsed.cmd == "duel_stats":
-        if message.chat.type == "private":
-            text = render_overall_duel_stats_text(int(uid))
-        else:
-            text = render_duel_stats_text(
-                int(chat_id),
-                (getattr(message.chat, "title", None) or "").strip(),
-                int(uid),
-            )
-        bot.reply_to(message, text, parse_mode="HTML", disable_web_page_preview=True)
-        return
-
     if parsed.cmd == "duel_bets_list":
         text = render_duel_bets_text(
             int(chat_id),
@@ -46357,7 +48920,6 @@ def handle_infect_command(
         return
 
     if guest_query_id:
-        # Идентификатор гостевого чата не используется для записи в chat_members.
         target = message.reply_to_message.from_user
         upsert_user(target, touch_seen=False)
         _merge_placeholder_to_real_user(target)
@@ -49444,7 +52006,7 @@ def _inline_strip_target_prefix(query: str) -> tuple[Optional[int], str, str]:
     if numeric and not (tok.isdigit() and tail):
         number = int(numeric[1]) if len(numeric[1]) <= 19 else 0
         row = get_user_row(number) if 0 < number < 2**63 else None
-        tid = number if row and not row["is_placeholder"] else None
+        tid = number if (number>0 and number==BOT_ID) or (row and not row["is_placeholder"]) else None
     elif BOT_USERNAME and tok.lstrip("@").casefold() == BOT_USERNAME.casefold():
         tid = BOT_ID
     else:
@@ -49507,12 +52069,112 @@ def _inline_rp_target(actor_id: int, tail: str, chat_type: str) -> tuple[int | s
     if chat_type not in ("group", "supergroup"):
         return (None, "") if token.casefold().startswith("id") else (0, tail)
 
+    spans=_collect_target_tokens_from_text(tail,with_spans=True)
+    if spans:
+        identified=[]
+        for candidate,start,end in spans:
+            target=_inline_invitation_target(actor_id,candidate)
+            if target is None:
+                return None,""
+            if target:
+                identified.append((target,start,end))
+        if identified:
+            targets={item[0] for item in identified}
+            if len(targets)!=1:return None,""
+            for _,start,end in sorted(identified,key=lambda x:x[1],reverse=True):
+                tail=tail[:start]+tail[end:]
+            return identified[0][0],re.sub(r"\s+"," ",tail).strip()
     target = _inline_invitation_target(actor_id, token)
     if target is None:
         return None, ""
     if target == 0:
         return 0, tail
     return target, parts[1] if len(parts) == 2 else ""
+
+def _bw_inline_new_year(uid,query,chat_type):
+    """Инлайн использует общие _inline_strip_target_prefix / _inline_invitation_target."""
+    head,_,comment=str(query or "").partition("\n")
+    head=head.strip()
+    low=head.casefold()
+    group=chat_type in ("group","supergroup")
+    private=chat_type=="private"
+    if not (group or private or chat_type=="sender"):
+        return False,[]
+    explicit=low=="подарить" or low.startswith("подарить ")
+    raw=head.partition(" ")[2].strip() if explicit else head
+    with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+        if event is None or event.status()["state"]!="active":
+            return False,[]
+        results=[]
+        target_id,token,tail=_inline_strip_target_prefix(raw)
+        if token and (tail.casefold()=="подарить" or tail.casefold().startswith("подарить ")):
+            explicit=True
+            tail=tail.partition(" ")[2].strip()
+        if not token:
+            code,rest=event.parse_gift(raw)
+            if code:
+                explicit=True
+                target_id,token,remaining=_inline_strip_target_prefix(rest)
+                if rest and (not token or remaining):
+                    return True,[]
+                tail=code
+            else:
+                tail=raw
+        own_bot=bool(BOT_ID and target_id==BOT_ID)
+        target_is_bot=own_bot or is_bot_target(target_id,None,token if not target_id else "")
+        ws=not explicit and tail.casefold() in ("мастерская","моя мастерская")
+        if ws or explicit:
+            event.record_participation(uid)
+        if ws or (not explicit and not tail and (not token or target_id)):
+            owner=int(target_id or uid)
+            if not target_is_bot and not _account_deleted(owner) and not is_bot_banned(owner):
+                with DB_LOCK:
+                    hb,hl=_bw_workshop_privacy(owner,event)
+                    card=None if hl else event.workshop_inline(uid,owner,show_balance=not hb)
+                if card is not None:
+                    text,kb=card
+                    desc=("Отправить в чат карточку вашей мастерской" if owner==uid else
+                          f"Отправить в чат карточку мастерской {_inline_plain_target_name(owner)}")
+                    results.append(_inline_article(f"nyws_{uid}_{owner}","Мастерская",desc,text,
+                                   _bw_inline_plain_keyboard(kb),thumb_url=INLINE_THUMB_WORKSHOP_URL))
+            if ws:
+                return True,results
+        if target_is_bot and not own_bot:
+            return explicit,results
+        target_username=""
+        if token:
+            target=int(target_id) if target_id is not None else _inline_invitation_target(uid,token)
+            if target is None or target==uid or target==0:
+                return explicit,results
+            if isinstance(target,str):
+                target_username=target
+                target_id=0
+                label="@"+target
+            else:
+                target_id=target
+                if target_id != BOT_ID and (_account_deleted(target_id) or is_bot_banned(target_id) or _is_game_bot_target(target_id)):
+                    return explicit,results
+                label=BOT_TITLE if own_bot else (_inline_plain_target_name(target_id) if get_user_row(target_id) else f"id{target_id}")
+        elif not private:
+            return explicit,results
+        else:
+            target_id=0
+            label="получателю"
+        if tail and not explicit:
+            code,rest=event.parse_gift(tail)
+            if not code or rest:
+                return False,results
+            explicit=True
+            tail=code
+            event.record_participation(uid)
+        for offer_id,code,title,price,text,kb in event.gift_catalog(uid,int(target_id or 0),target_username,comment,tail):
+            if group:
+                _mark_inline_group_keyboard(kb)
+            desc=f"Отправить подарок {label} за {price}"
+            prefix="nygiftbot_" if own_bot else "nygift_"
+            thumb=globals().get("INLINE_THUMB_GIFT_"+code.upper()+"_URL","")
+            results.append(_inline_article(prefix+offer_id,title,desc,text,kb,thumb_url=thumb))
+        return explicit,results
 
 def _inline_wants_lab(q: str) -> bool:
     low = (q or "").strip().lower()
@@ -49646,18 +52308,13 @@ def _inline_rp_catalog(
         _safe_answer_inline_query(inline_query.id, [], cache_time=0, is_personal=True)
         return
 
+    show_counts = _bw_feature_available("rp_stats")
     if mode == "мрп":
         actions = list(load_personal_rp_actions(int(uid)).values())
         actor_gender = get_user_gender(int(uid)) if actions else ""
-        counts = {}
-
     else:
-        actions = []
-        for action in load_rp_actions().values():
-            item = dict(action)
-            item["source"] = "global"
-            actions.append(item)
-        counts = _rp_stats_counts(uid)
+        actions = [dict(action, source="global") for action in load_rp_actions().values()]
+        counts = _rp_stats_counts(uid) if show_counts else {}
 
     raw_offset = str(getattr(inline_query, "offset", "") or "")
     offset = int(raw_offset) if re.fullmatch(r"[0-9]{1,8}", raw_offset) else 0
@@ -49667,10 +52324,14 @@ def _inline_rp_catalog(
     for action in actions[offset:offset + page_size]:
         if mode == "мрп":
             modifiers = _mrp_modifiers_icons(_rp_action_text_for_output(action, actor_gender)) or "—"
-            desc = f'Использований {int(action.get("uses_count") or 0)} | Моды {modifiers}'
-        else:
+            desc = f"Моды {modifiers}"
+            if show_counts:
+                desc = f'Использований {int(action.get("uses_count") or 0)} | {desc}'
+        elif show_counts:
             sent, received = counts.get(action["stats_key"], (0, 0))
             desc = f"Использовали: Вы {sent} | На вас {received}"
+        else:
+            desc = f"Предложить {action['trigger']}"
         results.append(_inline_rp_offer_article(
             uid, action, desc,
             extra_tail=extra_tail,
@@ -49891,7 +52552,6 @@ def _inline_thumbnail_available(url: str) -> bool:
         parts = urllib.parse.urlsplit(url)
         if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
             return False
-        # Пустой/ошибочный порт и пробелы также делают адрес непригодным.
         _ = parts.port
         if any(ch.isspace() for ch in url):
             return False
@@ -49939,8 +52599,22 @@ def _inline_thumbnail_daemon():
         time.sleep(5)
 
 def _inline_thumbnail_url(thumb_url: str = None) -> str:
+    ordinary=str(thumb_url or "").strip()
+    themed_default=str(INLINE_THUMB_NEW_YEAR_DEFAULT_URL or "").strip()
+    themed_card=""
+    if ordinary:
+        for kind in ("LAB","BAL","CALC","CORP","INFECT","RP","DUEL","PROFILE"):
+            if ordinary==str(globals().get(f"INLINE_THUMB_{kind}_URL","") or "").strip():
+                themed_card=str(globals().get(f"INLINE_THUMB_NEW_YEAR_{kind}_URL","") or "").strip()
+                break
+    if themed_card or themed_default:
+        current=_bw_current_module(_BW_NEW_YEAR_MODULE)
+        if not current or current[1].status()["state"]!="active":
+            themed_card=themed_default=""
     urls = (
-        str(thumb_url or "").strip(),
+        themed_card,
+        ordinary,
+        themed_default,
         str(INLINE_THUMB_DEFAULT_URL or "").strip(),
     )
     with _INLINE_THUMB_LOCK:
@@ -50074,6 +52748,11 @@ def inline_query_handler(inline_query):
         iq_chat_type = str(getattr(inline_query, "chat_type", "") or "").lower()
         inline_group = iq_chat_type in ("group", "supergroup")
 
+        gift_only,gift_results=_bw_inline_new_year(uid,q_raw,iq_chat_type)
+        if gift_only:
+            _safe_answer_inline_query(inline_query.id,gift_results[:50],cache_time=0,is_personal=True)
+            return
+
         # Инлайн-каталог РП и МРП
         rp_first_line, _, rp_comment = q_raw.partition("\n")
         rp_parts = rp_first_line.split(maxsplit=1)
@@ -50138,7 +52817,7 @@ def inline_query_handler(inline_query):
                 if infection is not None:
                     results.append(infection)
             results.append(_inline_duel_offer_article(uid, target=duel_target))
-            _safe_answer_inline_query(inline_query.id, results, cache_time=0, is_personal=True)
+            _safe_answer_inline_query(inline_query.id, (results+gift_results)[:50], cache_time=0, is_personal=True)
             return
         if inline_target_token and inline_target_id is None:
             _safe_answer_inline_query(inline_query.id, [], cache_time=0, is_personal=True)
@@ -50378,21 +53057,16 @@ def inline_query_handler(inline_query):
                     ))
 
         # inline-статистика дуэлей
-        if not inline_target_token:
-            duel_stats_req = _parse_inline_duel_stats_query(q_raw)
-            if duel_stats_req and duel_stats_req["kind"] == "DUEL_STATS":
-                results.append(_inline_article(
-                    article_id=f"duel_stats_inline_{uid}",
-                    title="Дуэли",
-                    desc="Отправить в чат рейтинг дуэлянтов inline-режима",
-                    text=render_inline_duel_stats_text(int(uid)),
-                    reply_markup=None,
-                    thumb_url=INLINE_THUMB_DUEL_URL
-                ))
+        if not inline_target_token and q in _BW_DUEL_STATS_NAMES:
+            with _bw_using("statistic.py") as stats:
+                if stats is not None and not _account_deleted(uid):
+                    article = stats.inline_duel(uid)
+                    if article is not None:
+                        results.append(article)
 
         # калькулятор
         if not inline_target_token:
-            calc_req = _inline_calc_req_from_query(q_raw)
+            calc_req = _inline_calc_req_from_query(q_raw, uid=uid)
             if calc_req:
                 calc_title = calc_req["title"]
                 calc_desc = calc_req["desc"]
@@ -50420,11 +53094,12 @@ def inline_query_handler(inline_query):
                              and not str(article.id).startswith("lab_list_")), 0)
             results.insert(position, profile)
 
-        if results:
+        if results or gift_results:
+            visible=results[:8]+gift_results[:42]
             if iq_chat_type in ("group", "supergroup"):
-                for article in results[:8]:
+                for article in visible:
                     _mark_inline_group_keyboard(getattr(article, "reply_markup", None))
-            _safe_answer_inline_query(inline_query.id, results[:8], cache_time=0, is_personal=True)
+            _safe_answer_inline_query(inline_query.id, visible, cache_time=0, is_personal=True)
             return
 
         _safe_answer_inline_query(inline_query.id, [], cache_time=1, is_personal=True)
@@ -50487,7 +53162,10 @@ def on_report_media(message):
 )
 def on_document_db_command(message):
     try:
+        if not _bw_forward_allowed(message):
+            return ContinueHandling()
         parsed = parse_message_as_command((getattr(message, "caption", "") or ""))
+
         if not parsed:
             return ContinueHandling
 
@@ -50569,6 +53247,8 @@ def _quote_command_candidate(text):
     return bool(re.match(r"/(?:qg?|file_id)(?:@|\s|$)",head,re.IGNORECASE))
 
 def _quote_remember_dm(message):
+    if not _bw_feature_available("quote_create"):
+        return
     chat = getattr(message, "chat", None)
     uid = getattr(chat, "id", None)
     mid = getattr(message, "message_id", 0)
@@ -50634,7 +53314,7 @@ def _file_id_block(kind,media,*,emoji_id="",internal=None):
         text.append(f"custom_emoji_id\n<code>{h(emoji_id)}</code>")
     if internal:
         text.append(f"ID для /qg · <code>{internal}</code>")
-    if fid and kind!="custom_emoji":
+    if fid and kind!="custom_emoji" and _bw_feature_available("bot_phrases"):
         text.append(f"Для bot_character.txt\n<code>{h(kind)} | {h(fid)}</code>")
     return "\n".join(text)
 
@@ -50663,7 +53343,7 @@ def handle_file_id(message):
     if media:
         internal = None
         author = getattr(source,"from_user",None)
-        if getattr(media,"file_unique_id",None):
+        if _bw_feature_available("quote_group") and getattr(media,"file_unique_id",None):
             if kind=="sticker":
                 internal = _quote_sticker_id(media)
             elif (kind=="document" and getattr(author,"id",0)==BOT_ID
@@ -50852,14 +53532,18 @@ def _quote_emoji_assets(cards):
     return images
 
 def handle_quote_commands(message, parsed):
+    if "quote_render.py" in _BW_DISABLED:
+        return
     if not is_creator(int(message.from_user.id)) or not _require_private_bot_chat(message, always_show=True):
         return
+    with _bw_using("quote_render.py") as module:
+        if module is None:
+            bot.reply_to(message, _command_hint_text('Модуль цитат недоступен'))
+            return
+        return _bw_quote_operation(message, parsed, module.render_quote, module.render_group)
+
+def _bw_quote_operation(message, parsed, render_quote, render_group):
     arg = (parsed.args or "").strip()
-    try:
-        from modules.quote_render import render_quote, render_group
-    except ImportError:
-        bot.reply_to(message, _command_hint_text('Модуль цитат недоступен'))
-        return
 
     reference = getattr(message, "reply_to_message", None)
     if parsed.cmd == "quote_create":
@@ -50975,13 +53659,12 @@ def handle_quote_commands(message, parsed):
 _BW_SUGGESTIONS = {}
 _BW_SUGGEST_LOCK = threading.RLock()
 _BW_COMMON_HEADS = (
-    "пинг","понг","помощь","профиль","команды","баланс","лаборатория","переведи","перевод",
+    "пинг","понг","помощь","профиль","команды","баланс","лаборатория","переведи","перевод","мастерская",
     "обращение","статистика","настройки","заразить","патогены","болезни","корпорация","параметры",
     "вакцины","промокоды","дуэль","зараженные","заражённые","досье"
 )
 
 def _bw_fix_head(head):
-    # Разрешаем одну опечатку только при единственном близком варианте.
     from difflib import SequenceMatcher
     clean = head.casefold().replace("ё","е")
     if len(clean)<4 or not clean.isalpha():
@@ -50999,10 +53682,20 @@ def _bw_valid_command(message,text):
     import copy
     uid = int(message.from_user.id)
     parsed = parse_message_as_command(text)
-    if not parsed or is_bot_banned(uid) or _account_deleted(uid):
+
+    if not parsed or not _bw_live_sender(message) or is_bot_banned(uid) or _account_deleted(uid):
         return False
     cmd = parsed.cmd
     private = message.chat.type=="private"
+
+    if cmd in _BW_EVENT_ADMIN_COMMANDS:
+        return False
+    
+    if cmd == "modules":
+        return private and int(message.chat.id) == uid and is_creator(uid) and _bw_live_sender(message)
+    if not _bw_feature_available(cmd):
+        return False
+
     if cmd in ("layout_auto","bot_phrases","automation"):
         check = copy.copy(message)
         check.text = text
@@ -51021,6 +53714,9 @@ def _bw_valid_command(message,text):
     if cmd in ("agent","agent_remove") and not is_owner(uid):
         return False
 
+    if cmd == "users_reload":
+        return private and can_manage_support(uid) and bool(_account_reload_spec(parsed.args))
+
     if not private and (cmd in ((QUICKKB_PRIVATE_ONLY_CMDS-{"chat_delete_messages"}) |
                                 {"file_id","quote_create","quote_group","bot_settings","meneger","meneger_remove",
                                  "promo_create","promo_generate","promo_catalog_add","promo_catalog_remove",
@@ -51028,7 +53724,7 @@ def _bw_valid_command(message,text):
                                  "corp_req_accept","corp_req_reject"})):
         return False
 
-    if private and cmd in QUICKKB_GROUP_ONLY_CMDS | {"layout_translate","chat_delete_messages",
+    if private and cmd in QUICKKB_GROUP_ONLY_CMDS | {"chat_delete_messages",
             "chat_ass_set","chat_asu_set","chat_autodel_set","chat_autodel_users_set","chat_autodel_off",
             "chat_autodel_status","duel_bet","duel_bets_list"}:
         return False
@@ -51054,14 +53750,16 @@ def _bw_valid_command(message,text):
     check = copy.copy(message)
     check.text = text
 
-    if (not private and _group_short_alias_needs_prefix(check,parsed)) or (
-            cmd=="message_stats" and _stats_args(parsed.args) is None):
+    if not private and _group_short_alias_needs_prefix(check, parsed):
         return False
+    if cmd == "message_stats":
+        active = _bw_current_module("statistic.py")
+        return bool(active and active[1].message_args(parsed.args, message.chat.type))
     return True
 
 def _bw_command_guess(message):
     raw = (message.text or "").strip()
-    if (not raw or len(raw)>240 or "\n" in raw or getattr(message,"forward_origin",None)
+    if (not raw or len(raw)>240 or "\n" in raw or not _bw_forward_allowed(message)
             or getattr(message,"via_bot",None) or getattr(message,"sender_chat",None)
             or re.search(r"(?:https?://|www\.)",raw,re.I)):
         return ""
@@ -51070,7 +53768,6 @@ def _bw_command_guess(message):
     if not first or first.startswith(("@","#")) or (not prefix and len(first)<3):
         return ""
     if prefix and re.fullmatch(r"[а-яё_]+",first,re.I):
-        # Например, /ашду_шв при включённой русской раскладке.
         guess = "/"+first.translate(_BW_TO_EN).lower()+(" "+tail if tail else "")
         return guess if _bw_valid_command(message,guess) else ""
     if not re.search("[a-zA-Z]",first) or first.casefold() in _BW_EN:
@@ -51105,7 +53802,6 @@ def _bw_suggest(message):
     guess = _bw_command_guess(message)
     if not guess:
         return False
-    # Если вопрос отключён, не переводим команду как обычное сообщение.
     if not _bw_switch(message.chat.id, "layout_commands"):
         return True
     ref = secrets.token_hex(8)
@@ -51168,6 +53864,8 @@ def cb_layout_confirm(cq):
 
 @bot.message_handler(content_types=["text"])
 def text_router(message):
+    if _chat_archived_absent(getattr(getattr(message,"chat",None),"id",0)):return
+
     set_chat_name_context(int(getattr(getattr(message, "chat", None), "id", 0) or 0))
     try:
         if (getattr(message.chat, "type", "") or "").lower() == "channel":
@@ -51181,6 +53879,7 @@ def text_router(message):
         if getattr(message.from_user, "is_bot", False):
             return
         uid = int(message.from_user.id)
+        forward_allowed = _bw_forward_allowed(message)
 
         if _account_deleted(uid):
             return
@@ -51189,7 +53888,7 @@ def text_router(message):
                 return
         
             stage, cat = report_get_state(int(uid))
-            parsed_banned = parse_message_as_command(message.text or "")
+            parsed_banned = parse_message_as_command(message.text or "") if forward_allowed else None
         
             if stage == "await_content" and str(cat or "").upper() == "APPEAL":
                 upsert_user(message.from_user)
@@ -51226,6 +53925,13 @@ def text_router(message):
             set_pm_opened(int(uid), 1)
             set_notify_private_destination(int(uid))
         if getattr(message, "via_bot", None) is not None:
+            return
+        if not forward_allowed:
+            if message.chat.type == "private":
+                if report_get_state(uid)[0] == "await_content" and _handle_report_content_message(message):
+                    return
+                if _post_is_draft_stage(post_state_get(uid)[0]):
+                    _handle_post_content_message(message)
             return
         if message.chat.type in ("group", "supergroup"):
             remember_chat_member(message.chat.id, message.from_user)       
@@ -51270,6 +53976,12 @@ def text_router(message):
             return
 
         parsed = parse_message_as_command(raw_text_for_parse)
+        if parsed and parsed.cmd=="ny_sell" and getattr(message,"reply_to_message",None):
+            parsed=None
+
+        if parsed and parsed.cmd in (_BW_STAT_COMMANDS | _BW_EVENT_GAME_COMMANDS | _BW_EVENT_CALC_COMMANDS) and not _bw_feature_available(parsed.cmd):
+            return
+
         if message.chat.type == "private" and quick_keyboard_editor_state(uid):
             button_input = (
                 not qk_matched
@@ -51328,6 +54040,58 @@ def text_router(message):
         ):
             return
 
+        if parsed and parsed.cmd == "gift_test":
+            if (not qk_matched and message.chat.type in ("private","group","supergroup")
+                    and _bw_live_sender(message) and is_creator(uid)
+                    and not is_bot_banned(uid) and not _account_deleted(uid)
+                    and not getattr(message,"_from_timer",False)
+                    and not getattr(message,"_layout_confirmed",False)):
+                with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+                    if event is None:
+                        bot.reply_to(message,_RequiredCommandNotice("Модуль события недоступен."))
+                        return
+                    photo,caption=event.test_gift()
+                with photo:
+                    if is_creator(uid) and not is_bot_banned(uid) and not _account_deleted(uid):
+                        kwargs={"reply_to_message_id":message.message_id,"allow_sending_without_reply":True}
+                        if getattr(message,"is_topic_message",False) and getattr(message,"message_thread_id",None):
+                            kwargs["message_thread_id"]=message.message_thread_id
+                        bot.send_photo(int(message.chat.id),photo,caption=caption,parse_mode="HTML",**kwargs)
+            return
+
+        if parsed and parsed.cmd in _BW_EVENT_ADMIN_COMMANDS:
+            if (not qk_matched and message.chat.type == "private"
+                    and int(message.chat.id) == uid and _bw_live_sender(message)
+                    and not getattr(message, "_from_timer", False)
+                    and not getattr(message, "_layout_confirmed", False)):
+                photo=None
+
+                with _bw_using(_BW_NEW_YEAR_MODULE) as event:
+                    with DB_LOCK:
+                        if not _bw_event_admin_allowed(uid):
+                            return
+                        result = (event.admin_command(parsed.cmd, parsed.args, uid)
+                                  if event is not None else ("Модуль события недоступен.", None))
+                    response,kb=result[:2]
+                    if len(result)==3:
+                        photo=event.render_coefficient_chart(*result[2])
+
+                if photo is not None:
+                    with photo:
+                        if _bw_event_admin_allowed(uid):
+                            bot.send_photo(uid,photo,caption=response,parse_mode="HTML",
+                                           reply_markup=kb,show_caption_above_media=True)
+                else:
+                    bot.reply_to(message, response, reply_markup=kb, parse_mode="HTML",
+                                 disable_web_page_preview=True)
+            return
+
+        if parsed and parsed.cmd == "modules":
+            if (message.chat.type == "private" and int(message.chat.id) == uid
+                    and _bw_live_sender(message) and is_creator(uid)):
+                _bw_modules_request(uid, update=parsed.args == "update")
+            return
+
         if parsed and parsed.cmd=="reload":
             if (not qk_matched and is_creator(uid) and message.chat.type in ("private","group","supergroup")
                     and not getattr(message,"sender_chat",None)):
@@ -51356,6 +54120,10 @@ def text_router(message):
         if message.chat.type in ("group", "supergroup"):
             if _group_short_alias_needs_prefix(message, parsed):
                 return
+
+        if parsed.cmd in _BW_EVENT_GAME_COMMANDS:
+            _bw_workshop_command(message, parsed)
+            return
 
         if parsed.cmd in ("layout_auto","bot_phrases","automation"):
             _bw_auto_setting(message,parsed)
@@ -51413,11 +54181,19 @@ def text_router(message):
             _deny_command_chat_scope(message, "private_bot", always_show=True)
             return
 
-        if parsed.cmd in (
-            "top_users", "top_users_chat",
-            "top_diseases", "top_diseases_chat",
-            "top_corps", "top_corps_chat",
-        ) and not has_explicit_bot_prefix(message.text or ""):
+        if parsed.cmd in _BW_STAT_COMMANDS:
+            if parsed.cmd in _BW_TOP_COMMANDS:
+                if not has_explicit_bot_prefix(message.text or ""):
+                    return
+                if parsed.cmd.endswith("_chat") and not _require_group_chat(message):
+                    return
+            if parsed.cmd in _BW_RP_SETTINGS and not _require_private_bot_chat(message):
+                return
+            if message.chat.type not in ("private", "group", "supergroup"):
+                return
+            with _bw_using("statistic.py") as stats:
+                if stats is not None:
+                    stats.command(message, parsed)
             return
         
         if parsed.cmd == "balance":
@@ -51486,7 +54262,11 @@ def text_router(message):
             return
         
         # data base
-        if parsed.cmd in ("db_fife", "db_fife_stat", "db_fife_msg", "db_fife_upd", "its"):
+        if parsed.cmd in (
+                    "users_reload",
+                    "db_fife", "db_fife_stat", "db_fife_msg", "db_fife_upd",
+                    "its"
+                    ):
             handle_owner_db_commands(message, parsed)
             return
 
@@ -51606,15 +54386,6 @@ def text_router(message):
             handle_ping_command(message, parsed)
             return
 
-        # рп стата
-        if parsed.cmd in ("rp_stats_settings", "rp_stats_settings_on", "rp_stats_settings_off"):
-            handle_rp_stats_settings_command(message, parsed)
-            return
-
-        if parsed.cmd == "rp_stats":
-            handle_rp_stats_command(message)
-            return
-
         # часовой пояс
         if parsed.cmd == "timezone":
             handle_timezone_command(message, parsed)
@@ -51642,7 +54413,9 @@ def text_router(message):
             handle_admin_service_commands(message, parsed)
             return
 
-        if parsed.cmd in ("name_lock_user", "name_lock_lab", "name_lock_pat", "name_lock_corp"):
+        if parsed.cmd in ("name_lock_user", "name_lock_lab", 
+                          "name_lock_pat", "name_lock_corp", 
+                          "name_lock_gend", "name_lock_ws"):
             handle_admin_name_restriction_command(message, parsed)
             return
 
@@ -51780,7 +54553,7 @@ def text_router(message):
         if parsed.cmd in (
             "duel_call", "duel_call_stake", "duel_accept", "duel_decline", "duel_cancel",
             "duel_fire", "duel_aim", "duel_break_aim", "duel_surrender",
-            "duel_bets_list", "duel_bet", "duel_stats"
+            "duel_bets_list", "duel_bet"
         ):
             if parsed.cmd == "duel_call":
                 target_id_chk, _target_user_chk, _stake_chk, _comment_chk, _err_chk = _duel_parse_call_args(
@@ -51829,9 +54602,10 @@ def text_router(message):
             return
 
         # калькулятор
-        if parsed.cmd in ("calc", "calc_upg", 
-                          "calc_chance", "calc_buff", 
-                          "calc_exp", "calc_duel"):
+        if parsed.cmd in ("calc", "calc_upg",
+                          "calc_chance", "calc_buff",
+                          "calc_exp", "calc_duel", 
+                          *_BW_EVENT_CALC_COMMANDS):
             handle_calc_command(message, parsed)
             return
 
@@ -51964,18 +54738,6 @@ def text_router(message):
                 )
             return
 
-        # топы
-        if parsed.cmd == "message_stats":
-            handle_message_stats(message, parsed)
-            return
-
-        if parsed.cmd in (
-            "top_users", "top_diseases", "top_users_chat",
-            "top_diseases_chat", "top_corps", "top_corps_chat"
-        ):
-            handle_top_commands(message, parsed)
-            return
-
         # корпорации
         if parsed.cmd in (
             "corp_create", "corp_delete", "corp_open", "corp_close", "corp_rename",
@@ -52041,7 +54803,6 @@ def handle_guest_infection_message(message):
         return
 
     try:
-        # Повторное получение одного запроса не расходует патогены заново.
         with DB_LOCK, conn:
             now = int(now_ts())
             conn.execute("DELETE FROM guest_infection_queries WHERE received_at<?", (now - 86400,))
@@ -52084,6 +54845,7 @@ if __name__ == "__main__":
     init_db()
     bot_settings_load()
     init_deleted_db()
+    _purge_deleted_chats(now_ts())
 
     try:
         migrated = migrate_old_main_db_if_needed()
@@ -52109,6 +54871,7 @@ if __name__ == "__main__":
     refresh_bot_identity()
     refresh_owner_premium()
     install_activity_tracking_hook()
+    _bw_modules_request(startup=True)
 
     threading.Thread(target=_infection_daemon, daemon=True).start()
     threading.Thread(target=_pathogen_factory_daemon, daemon=True).start()
@@ -52135,6 +54898,7 @@ if __name__ == "__main__":
                     "edited_message", 
                     "channel_post", 
                     "inline_query",
+                    "chosen_inline_result",
                     "callback_query", 
                     "chat_member", 
                     "my_chat_member",
